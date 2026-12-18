@@ -1,0 +1,80 @@
+import FirebaseFirestore
+import Foundation
+import Shared
+
+final class SwiftRecipeBridge: NSObject, IosRecipeBridge {
+    private func recipes(_ householdId: String) -> CollectionReference {
+        Firestore.firestore()
+            .collection(HouseholdFields.shared.COLLECTION_HOUSEHOLDS)
+            .document(householdId)
+            .collection(RecipeFields.shared.RECIPES)
+    }
+
+    // Default source on purpose: online it reads the server, offline it falls back to the cache (including
+    // pending local writes) instead of failing. Malformed documents are filtered and logged in Kotlin (IosRecipeDataSource).
+    func getRecipes(householdId: String, onComplete: @escaping ([IosRecipeDocument], BridgeError?) -> Void) {
+        recipes(householdId).getDocuments { snapshot, error in
+            if let error = error {
+                onComplete([], error.toBridgeError())
+            } else {
+                onComplete(snapshot?.documents.map { $0.toIosRecipeDocument() } ?? [], nil)
+            }
+        }
+    }
+
+    // The id is generated before the write, so it is reported with an error too (Kotlin tags the failed operation with it).
+    func addRecipe(
+        householdId: String,
+        name: String,
+        link: String,
+        note: String,
+        onComplete: @escaping (String, BridgeError?) -> Void
+    ) {
+        let fields = RecipeFields.shared
+        let document = recipes(householdId).document()
+        document.setData([
+            fields.NAME: name,
+            fields.LINK: link,
+            fields.NOTE: note,
+        ]) { error in
+            onComplete(document.documentID, error?.toBridgeError())
+        }
+    }
+
+    func updateRecipe(
+        householdId: String,
+        recipeId: String,
+        name: String,
+        link: String,
+        note: String,
+        onComplete: @escaping (BridgeError?) -> Void
+    ) {
+        let fields = RecipeFields.shared
+        recipes(householdId).document(recipeId).updateData([
+            fields.NAME: name,
+            fields.LINK: link,
+            fields.NOTE: note,
+        ]) { error in
+            onComplete(error?.toBridgeError())
+        }
+    }
+
+    func deleteRecipe(householdId: String, recipeId: String, onComplete: @escaping (BridgeError?) -> Void) {
+        recipes(householdId).document(recipeId).delete { error in
+            onComplete(error?.toBridgeError())
+        }
+    }
+}
+
+extension QueryDocumentSnapshot {
+    fileprivate func toIosRecipeDocument() -> IosRecipeDocument {
+        let fields = RecipeFields.shared
+        let data = self.data()
+        return IosRecipeDocument(
+            id: documentID,
+            name: data[fields.NAME] as? String,
+            link: data[fields.LINK] as? String,
+            note: data[fields.NOTE] as? String
+        )
+    }
+}

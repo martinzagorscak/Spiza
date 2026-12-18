@@ -79,12 +79,13 @@ class FirestoreRecipeDataSource(
     }
 }
 
+// Not getString(): it throws on a field of another type, which would fail the whole list instead of skipping one document.
 private fun DocumentSnapshot.toRecipeDto(): RecipeDto? {
-    val name = getString(RecipeFields.NAME) ?: return null
+    val name = get(RecipeFields.NAME) as? String ?: return null
     return RecipeDto(
         id = id,
         name = name,
-        link = getString(RecipeFields.LINK).orEmpty(),
-        note = getString(RecipeFields.NOTE).orEmpty(),
+        link = (get(RecipeFields.LINK) as? String).orEmpty(),
+        note = (get(RecipeFields.NOTE) as? String).orEmpty(),
     )
 }
