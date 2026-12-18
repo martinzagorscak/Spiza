@@ -50,6 +50,10 @@ internal class RecipeEditorViewModelImpl(
     // Errors appear only once the user tried to save, so a half-typed form is not marked red while typing.
     private var hasAttemptedSave = false
 
+    // Set once the editor decided to leave. It stays on screen during its exit transition, after the navigation was handled:
+    // a Save tap then would add the recipe a second time (with a new id), so every action is ignored from here on.
+    private var hasLeft = false
+
     init {
         loadRecipe()
     }
@@ -104,15 +108,10 @@ internal class RecipeEditorViewModelImpl(
         }
     }
 
-    // One update, so the form is never idle with unsaved changes and no navigation (which would ask to discard on back).
+    // A saved or deleted form stays busy: it must not look editable or ask to discard on back while the editor leaves.
     private fun leave(navigation: Navigation) {
-        state.update { current ->
-            val form = current.body as? Body.Form
-            current.copy(
-                body = form?.copy(isSaving = false, isDeleting = false) ?: current.body,
-                navigation = navigation,
-            )
-        }
+        hasLeft = true
+        state.update { it.copy(dialog = null, navigation = navigation) }
     }
 
     private fun showSaveResult(
@@ -128,15 +127,13 @@ internal class RecipeEditorViewModelImpl(
         val current = state.value
         val form = current.body as? Body.Form
         when {
-            form?.isBusy == true -> Unit
+            hasLeft || form?.isBusy == true -> Unit
             current.shouldConfirmDiscard -> state.update { it.copy(dialog = Dialog.DiscardChanges) }
-            else -> state.update { it.copy(navigation = Navigation.Back) }
+            else -> leave(Navigation.Back)
         }
     }
 
-    override fun onDiscardConfirm() {
-        state.update { it.copy(dialog = null, navigation = Navigation.Back) }
-    }
+    override fun onDiscardConfirm() = leave(Navigation.Back)
 
     override fun onDeleteClick() {
         if (recipeId == null || editableForm() == null) return
@@ -162,12 +159,10 @@ internal class RecipeEditorViewModelImpl(
     }
 
     override fun onDismissDialog() {
-        val dialog = state.value.dialog
-        state.update {
-            it.copy(
-                dialog = null,
-                navigation = if (dialog == Dialog.DeletedMeanwhile) Navigation.ToList else it.navigation,
-            )
+        if (state.value.dialog == Dialog.DeletedMeanwhile) {
+            leave(Navigation.ToList)
+        } else {
+            state.update { it.copy(dialog = null) }
         }
     }
 
@@ -177,9 +172,7 @@ internal class RecipeEditorViewModelImpl(
         loadRecipe()
     }
 
-    override fun onBackToListClick() {
-        state.update { it.copy(navigation = Navigation.ToList) }
-    }
+    override fun onBackToListClick() = leave(Navigation.ToList)
 
     override fun onErrorShown() {
         state.update { it.copy(snackbar = null) }
@@ -234,7 +227,7 @@ internal class RecipeEditorViewModelImpl(
         }
     }
 
-    private fun editableForm(): Body.Form? = (state.value.body as? Body.Form)?.takeIf { it.isBusy.not() }
+    private fun editableForm(): Body.Form? = (state.value.body as? Body.Form)?.takeIf { hasLeft.not() && it.isBusy.not() }
 
     private fun validate(input: Input): RecipeValidationResult = validateRecipe(name = input.name, link = input.link, note = input.note)
 

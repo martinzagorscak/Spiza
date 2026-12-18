@@ -156,7 +156,8 @@ class RecipeEditorViewModelImplTest {
             assertThat(recipes.addedDrafts).containsExactly(HOUSEHOLD_ID to RecipeDraft(name = "Soup", link = null, note = "Boil"))
             val newRecipeId = recipes.recipes.single { it.name == "Soup" }.id
             assertThat(viewModel.state().value.navigation).isEqualTo(Navigation.ToDetails(recipeId = newRecipeId))
-            assertThat(viewModel.form().isSaving).isFalse()
+            // Stays busy while the editor leaves, so it never looks editable again.
+            assertThat(viewModel.form().isSaving).isTrue()
             assertThat(viewModel.state().value.shouldConfirmDiscard).isFalse()
         }
 
@@ -172,7 +173,7 @@ class RecipeEditorViewModelImplTest {
             assertThat(recipes.updatedRecipes)
                 .containsExactly(FakeRecipeRepository.UpdatedRecipe(householdId = HOUSEHOLD_ID, recipeId = RECIPE_ID, draft = draft))
             assertThat(viewModel.state().value.navigation).isEqualTo(Navigation.Back)
-            assertThat(viewModel.form().isSaving).isFalse()
+            assertThat(viewModel.form().isSaving).isTrue()
         }
 
     @Test
@@ -254,7 +255,7 @@ class RecipeEditorViewModelImplTest {
             assertThat(recipes.recipes).isEmpty()
             assertThat(viewModel.state().value.dialog).isNull()
             assertThat(viewModel.state().value.navigation).isEqualTo(Navigation.ToList)
-            assertThat(viewModel.form().isDeleting).isFalse()
+            assertThat(viewModel.form().isDeleting).isTrue()
         }
 
     @Test
@@ -289,6 +290,56 @@ class RecipeEditorViewModelImplTest {
 
             viewModel.onNavigationHandled()
 
+            assertThat(viewModel.state().value.navigation).isNull()
+        }
+
+    // The editor stays on screen during its exit transition, after the navigation was handled.
+    @Test
+    fun afterSaving_saveAndBackAreIgnored_whileTheEditorLeaves() =
+        runTest {
+            val viewModel = viewModel()
+            viewModel.fillValidForm()
+            viewModel.onSaveClick()
+            viewModel.onNavigationHandled()
+
+            viewModel.onSaveClick()
+            viewModel.onBackClick()
+
+            assertThat(recipes.addedDrafts).hasSize(1)
+            assertThat(recipes.recipes.filter { it.name == "Soup" }).hasSize(1)
+            assertThat(viewModel.state().value.navigation).isNull()
+            assertThat(viewModel.state().value.dialog).isNull()
+            assertThat(viewModel.state().value.shouldConfirmDiscard).isFalse()
+        }
+
+    @Test
+    fun afterDeleting_deleteIsIgnored_whileTheEditorLeaves() =
+        runTest {
+            val viewModel = editViewModel()
+            viewModel.onDeleteClick()
+            viewModel.onDeleteConfirm()
+            viewModel.onNavigationHandled()
+
+            viewModel.onDeleteClick()
+
+            assertThat(viewModel.state().value.dialog).isNull()
+            assertThat(viewModel.state().value.navigation).isNull()
+        }
+
+    @Test
+    fun afterDiscarding_saveAndBackAreIgnored_whileTheEditorLeaves() =
+        runTest {
+            val viewModel = editViewModel()
+            viewModel.onNameChange("Pasta al forno")
+            viewModel.onBackClick()
+            viewModel.onDiscardConfirm()
+            viewModel.onNavigationHandled()
+
+            viewModel.onSaveClick()
+            viewModel.onBackClick()
+
+            assertThat(recipes.updatedRecipes).isEmpty()
+            assertThat(viewModel.state().value.dialog).isNull()
             assertThat(viewModel.state().value.navigation).isNull()
         }
 
