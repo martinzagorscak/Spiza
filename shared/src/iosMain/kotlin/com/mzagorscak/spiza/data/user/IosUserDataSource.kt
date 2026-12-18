@@ -1,5 +1,6 @@
 package com.mzagorscak.spiza.data.user
 
+import com.mzagorscak.spiza.crash.withOperation
 import com.mzagorscak.spiza.data.toDataException
 import com.mzagorscak.spiza.data.user.model.UserProfileDto
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -15,7 +16,7 @@ class IosUserDataSource(
                 if (error == null) {
                     continuation.resume(Unit)
                 } else {
-                    continuation.resumeWithException(error.toDataException())
+                    continuation.resumeWithException(error.toDataException().withOperation("get + set users/${profile.id}"))
                 }
             }
         }
@@ -27,7 +28,9 @@ class IosUserDataSource(
                 if (error == null) {
                     continuation.resume(users)
                 } else {
-                    continuation.resumeWithException(error.toDataException())
+                    continuation.resumeWithException(
+                        error.toDataException().withOperation("get users/[${userIds.distinct().joinToString()}]"),
+                    )
                 }
             }
         }

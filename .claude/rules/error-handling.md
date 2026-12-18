@@ -16,10 +16,13 @@ Everything below is built on four helpers — use them instead of hand-written t
 
 ## 1. Data sources (Firestore / Swift bridges / Room)
 - **Suspend calls throw** on failure; **Flows fail with an exception** on listener errors. Data sources do not catch-and-swallow.
-- Android: let `FirebaseFirestoreException` propagate — `dataErrorReason()` classifies it by code.
+- Android: let `FirebaseFirestoreException` propagate (wrapped by `dataCall`, see below) — `dataErrorReason()` classifies it by code.
 - iOS: bridges report `BridgeError?` (reason mapped from the Firestore code by `Error.toBridgeError()` in `SwiftHouseholdBridge.swift`).
   `Ios<X>DataSource` turns it into `error.toDataException()` in `suspendCancellableCoroutine` / `close(...)` in `callbackFlow`
   (always `awaitClose { handle.remove() }`). New Swift bridge methods must use `BridgeError`, never a plain message string.
+- Tag every Firestore / Remote Config call in a data source with the operation that failed, so a logged denial maps to a rule in `firestore.rules`:
+  Android `dataCall("get users/$userId") { ... }` (`data/DataCall.kt`), iOS `error.toDataException().withOperation("...")`
+  (`crash/DataOperation.kt`). Verb + path/query mirroring the `match` paths; ids are OK, never PII or join keys (`joinKeys/<key>`).
 - Multi-document changes are one `batch()` (both platforms) so they never half-succeed. Firestore never deletes subcollections — delete them in the same batch.
 - Skip malformed documents instead of failing the snapshot, but log them.
 

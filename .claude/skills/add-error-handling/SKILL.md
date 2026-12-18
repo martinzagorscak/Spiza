@@ -9,7 +9,7 @@ Target: `$ARGUMENTS` (screen, ViewModel, repository or flow). Contract: `.claude
 
 1. **Failure map** — produce a table before editing:
    | Point | Failure | Current behaviour | Desired behaviour | Layer |
-2. **Data source**: make sure it throws/close()s on failure instead of returning garbage; iOS bridge errors → `BridgeError` → `toDataException()`.
+2. **Data source**: make sure it throws/close()s on failure instead of returning garbage; iOS bridge errors → `BridgeError` → `toDataException().withOperation(...)`, Android Firebase calls in `dataCall(...) { }`.
 3. **Repository**: auth guard, constraint checks with `logWarning`, `retryWhen` on listeners, timeout on create-style writes. Let unexpected errors propagate.
 4. **ViewModel**:
    - every action through `launchSafely(crashLogger, "<context>", onError = { set error state })`

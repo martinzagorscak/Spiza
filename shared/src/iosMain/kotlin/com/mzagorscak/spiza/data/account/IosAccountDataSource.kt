@@ -1,5 +1,6 @@
 package com.mzagorscak.spiza.data.account
 
+import com.mzagorscak.spiza.crash.withOperation
 import com.mzagorscak.spiza.data.toDataException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
@@ -14,7 +15,11 @@ class IosAccountDataSource(
                 if (error == null) {
                     continuation.resume(Unit)
                 } else {
-                    continuation.resumeWithException(error.toDataException())
+                    continuation.resumeWithException(
+                        error.toDataException().withOperation(
+                            "query joinKeys, households, items of user $userId + batch delete account data of user $userId",
+                        ),
+                    )
                 }
             }
         }

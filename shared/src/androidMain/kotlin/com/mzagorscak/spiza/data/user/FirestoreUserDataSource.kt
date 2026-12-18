@@ -3,6 +3,7 @@ package com.mzagorscak.spiza.data.user
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.mzagorscak.spiza.data.dataCall
 import com.mzagorscak.spiza.data.user.model.UserProfileDto
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -16,13 +17,13 @@ class FirestoreUserDataSource(
 
     override suspend fun saveUserProfile(profile: UserProfileDto) {
         val docRef = users.document(profile.id)
-        val snapshot = docRef.get().await()
+        val snapshot = dataCall("get users/${profile.id}") { docRef.get().await() }
         if (!snapshot.exists()) {
             val data = mutableMapOf<String, Any?>()
             data[UserFields.NAME] = profile.name
             data[UserFields.EMAIL] = profile.email
             data[UserFields.PHOTO_URL] = profile.photoUrl
-            docRef.set(data).await()
+            dataCall("set users/${profile.id}") { docRef.set(data).await() }
         }
     }
 
@@ -32,7 +33,7 @@ class FirestoreUserDataSource(
         return coroutineScope {
             userIds
                 .distinct()
-                .map { userId -> async { users.document(userId).get().await() } }
+                .map { userId -> async { dataCall("get users/$userId") { users.document(userId).get().await() } } }
                 .awaitAll()
                 .filter { it.exists() }
                 .map { it.toUserProfileDto() }

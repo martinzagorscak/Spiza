@@ -6,6 +6,8 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FieldValue.arrayUnion
 import com.google.firebase.firestore.FirebaseFirestore
 import com.mzagorscak.spiza.crash.CrashLogger
+import com.mzagorscak.spiza.crash.withOperation
+import com.mzagorscak.spiza.data.dataCall
 import com.mzagorscak.spiza.data.household.model.ArticleItemDto
 import com.mzagorscak.spiza.data.household.model.HouseholdDto
 import kotlinx.coroutines.channels.awaitClose
@@ -35,48 +37,57 @@ class FirestoreHouseholdDataSource(
 
     private fun ownJoinKeys(userId: String) = householdJoinKeys.whereEqualTo(HouseholdFields.USER_ID, userId)
 
+    private fun ownJoinKeysOperation(userId: String) = "query joinKeys where userId == $userId"
+
     // A user has at most one join key: creating a new one replaces the previous ones in the same batch.
     override suspend fun createHouseholdJoinKey(userId: String): String {
         val generatedKey = generateJoinKey()
-        val previousKeys = ownJoinKeys(userId).get().await().documents
+        val previousKeys = dataCall(ownJoinKeysOperation(userId)) { ownJoinKeys(userId).get().await().documents }
         val batch = firestore.batch()
         previousKeys.forEach { batch.delete(it.reference) }
-        batch
-            .set(householdJoinKeys.document(generatedKey), mapOf(HouseholdFields.USER_ID to userId))
-            .commit()
-            .await()
+        dataCall("batch replace join key of user $userId") {
+            batch
+                .set(householdJoinKeys.document(generatedKey), mapOf(HouseholdFields.USER_ID to userId))
+                .commit()
+                .await()
+        }
         return generatedKey
     }
 
     private fun generateJoinKey(): String = UUID.randomUUID().toString()
 
     override suspend fun deleteHouseholdJoinKey(userId: String) {
-        val keys = ownJoinKeys(userId).get().await().documents
+        val keys = dataCall(ownJoinKeysOperation(userId)) { ownJoinKeys(userId).get().await().documents }
         if (keys.isEmpty()) return
         val batch = firestore.batch()
         keys.forEach { batch.delete(it.reference) }
-        batch.commit().await()
+        dataCall("batch delete join keys of user $userId") { batch.commit().await() }
     }
 
     override fun getHouseholdJoinKey(userId: String): Flow<String?> =
         flow {
             val joinKey =
-                ownJoinKeys(userId)
-                    .limit(1)
-                    .get()
-                    .await()
-                    .documents
-                    .firstOrNull()
-                    ?.id
+                dataCall(ownJoinKeysOperation(userId)) {
+                    ownJoinKeys(userId)
+                        .limit(1)
+                        .get()
+                        .await()
+                        .documents
+                        .firstOrNull()
+                        ?.id
+                }
             emit(joinKey)
         }
 
+    // The join key is a document id but also a secret, so it is never part of the operation.
     override suspend fun getJoinKeyUserId(joinKey: String): String? =
-        householdJoinKeys
-            .document(joinKey)
-            .get()
-            .await()
-            .getString(HouseholdFields.USER_ID)
+        dataCall("get joinKeys/<key>") {
+            householdJoinKeys
+                .document(joinKey)
+                .get()
+                .await()
+                .getString(HouseholdFields.USER_ID)
+        }
 
     override suspend fun addMemberToHousehold(
         householdId: String,
@@ -84,36 +95,39 @@ class FirestoreHouseholdDataSource(
         joinKey: String,
     ) {
         // Adding the member and consuming their join key is one atomic write, so it never half-succeeds.
-        firestore
-            .batch()
-            .update(households.document(householdId), HouseholdFields.JOINED_MEMBERS, arrayUnion(userId))
-            .delete(householdJoinKeys.document(joinKey))
-            .commit()
-            .await()
+        dataCall("batch add member $userId to household $householdId and delete joinKeys/<key>") {
+            firestore
+                .batch()
+                .update(households.document(householdId), HouseholdFields.JOINED_MEMBERS, arrayUnion(userId))
+                .delete(householdJoinKeys.document(joinKey))
+                .commit()
+                .await()
+        }
     }
 
     override suspend fun removeMemberFromHousehold(
         householdId: String,
         memberId: String,
     ) {
-        households
-            .document(householdId)
-            .update(
-                HouseholdFields.JOINED_MEMBERS,
-                FieldValue.arrayRemove(memberId),
-            ).await()
+        dataCall("update households/$householdId remove member $memberId") {
+            households
+                .document(householdId)
+                .update(
+                    HouseholdFields.JOINED_MEMBERS,
+                    FieldValue.arrayRemove(memberId),
+                ).await()
+        }
     }
 
     // Firestore does not delete subcollections, so the items go in the same batch as the household
     // (a batch allows 500 writes, far above ITEMS_PER_HOUSEHOLD_CONSTRAINT).
     override suspend fun deleteHousehold(householdId: String) {
         val batch = firestore.batch()
-        items(householdId)
-            .get()
-            .await()
-            .documents
+        dataCall("query households/$householdId/items") { items(householdId).get().await().documents }
             .forEach { batch.delete(it.reference) }
-        batch.delete(households.document(householdId)).commit().await()
+        dataCall("batch delete household $householdId") {
+            batch.delete(households.document(householdId)).commit().await()
+        }
     }
 
     override fun observeHouseholds(userId: String): Flow<List<HouseholdDto>> =
@@ -123,7 +137,7 @@ class FirestoreHouseholdDataSource(
                     .whereArrayContains(HouseholdFields.JOINED_MEMBERS, userId)
                     .addSnapshotListener { snapshot, error ->
                         if (error != null) {
-                            close(error)
+                            close(error.withOperation("listen households where joinedMembers contains $userId"))
                         } else if (snapshot != null) {
                             trySend(snapshot.documents.mapValid(kind = "household") { it.toHouseholdDto() })
                         }
@@ -136,7 +150,7 @@ class FirestoreHouseholdDataSource(
             val registration =
                 items(householdId).addSnapshotListener { snapshot, error ->
                     if (error != null) {
-                        close(error)
+                        close(error.withOperation("listen households/$householdId/items"))
                     } else if (snapshot != null) {
                         trySend(snapshot.documents.mapValid(kind = "item") { it.toArticleItemDto() })
                     }
@@ -150,15 +164,17 @@ class FirestoreHouseholdDataSource(
         description: String,
     ): String {
         val document = households.document()
-        document
-            .set(
-                mapOf(
-                    HouseholdFields.NAME to name,
-                    HouseholdFields.DESCRIPTION to description,
-                    HouseholdFields.OWNER_ID to ownerId,
-                    HouseholdFields.JOINED_MEMBERS to listOf(ownerId),
-                ),
-            ).await()
+        dataCall("set households/${document.id} (owner $ownerId)") {
+            document
+                .set(
+                    mapOf(
+                        HouseholdFields.NAME to name,
+                        HouseholdFields.DESCRIPTION to description,
+                        HouseholdFields.OWNER_ID to ownerId,
+                        HouseholdFields.JOINED_MEMBERS to listOf(ownerId),
+                    ),
+                ).await()
+        }
         return document.id
     }
 
@@ -167,14 +183,16 @@ class FirestoreHouseholdDataSource(
         name: String,
         description: String,
     ) {
-        households
-            .document(householdId)
-            .update(
-                mapOf(
-                    HouseholdFields.NAME to name,
-                    HouseholdFields.DESCRIPTION to description,
-                ),
-            ).await()
+        dataCall("update households/$householdId") {
+            households
+                .document(householdId)
+                .update(
+                    mapOf(
+                        HouseholdFields.NAME to name,
+                        HouseholdFields.DESCRIPTION to description,
+                    ),
+                ).await()
+        }
     }
 
     override suspend fun addItem(
@@ -182,15 +200,17 @@ class FirestoreHouseholdDataSource(
         text: String,
         position: Double,
     ) {
-        items(householdId)
-            .document()
-            .set(
-                mapOf(
-                    HouseholdFields.TEXT to text,
-                    HouseholdFields.IS_CHECKED to false,
-                    HouseholdFields.POSITION to position,
-                ),
-            ).await()
+        val document = items(householdId).document()
+        dataCall("set households/$householdId/items/${document.id}") {
+            document
+                .set(
+                    mapOf(
+                        HouseholdFields.TEXT to text,
+                        HouseholdFields.IS_CHECKED to false,
+                        HouseholdFields.POSITION to position,
+                    ),
+                ).await()
+        }
     }
 
     override suspend fun updateItemText(
@@ -198,7 +218,9 @@ class FirestoreHouseholdDataSource(
         itemId: String,
         text: String,
     ) {
-        items(householdId).document(itemId).update(HouseholdFields.TEXT, text).await()
+        dataCall("update households/$householdId/items/$itemId") {
+            items(householdId).document(itemId).update(HouseholdFields.TEXT, text).await()
+        }
     }
 
     override suspend fun setItemChecked(
@@ -207,14 +229,16 @@ class FirestoreHouseholdDataSource(
         isChecked: Boolean,
         position: Double,
     ) {
-        items(householdId)
-            .document(itemId)
-            .update(
-                mapOf(
-                    HouseholdFields.IS_CHECKED to isChecked,
-                    HouseholdFields.POSITION to position,
-                ),
-            ).await()
+        dataCall("update households/$householdId/items/$itemId") {
+            items(householdId)
+                .document(itemId)
+                .update(
+                    mapOf(
+                        HouseholdFields.IS_CHECKED to isChecked,
+                        HouseholdFields.POSITION to position,
+                    ),
+                ).await()
+        }
     }
 
     override suspend fun moveItem(
@@ -222,27 +246,33 @@ class FirestoreHouseholdDataSource(
         itemId: String,
         position: Double,
     ) {
-        items(householdId).document(itemId).update(HouseholdFields.POSITION, position).await()
+        dataCall("update households/$householdId/items/$itemId") {
+            items(householdId).document(itemId).update(HouseholdFields.POSITION, position).await()
+        }
     }
 
     override suspend fun deleteItem(
         householdId: String,
         itemId: String,
     ) {
-        items(householdId).document(itemId).delete().await()
+        dataCall("delete households/$householdId/items/$itemId") {
+            items(householdId).document(itemId).delete().await()
+        }
     }
 
     override suspend fun clearCheckedItems(householdId: String) {
         val checkedItems =
-            items(householdId)
-                .whereEqualTo(HouseholdFields.IS_CHECKED, true)
-                .get()
-                .await()
-                .documents
+            dataCall("query households/$householdId/items where isChecked == true") {
+                items(householdId)
+                    .whereEqualTo(HouseholdFields.IS_CHECKED, true)
+                    .get()
+                    .await()
+                    .documents
+            }
         if (checkedItems.isEmpty()) return
         val batch = firestore.batch()
         checkedItems.forEach { batch.delete(it.reference) }
-        batch.commit().await()
+        dataCall("batch clear checked items of household $householdId") { batch.commit().await() }
     }
 }
 

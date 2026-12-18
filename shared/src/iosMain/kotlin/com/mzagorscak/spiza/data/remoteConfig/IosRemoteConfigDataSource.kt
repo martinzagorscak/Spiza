@@ -1,5 +1,6 @@
 package com.mzagorscak.spiza.data.remoteConfig
 
+import com.mzagorscak.spiza.crash.withOperation
 import com.mzagorscak.spiza.data.toDataException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
@@ -12,7 +13,7 @@ class IosRemoteConfigDataSource(
         suspendCancellableCoroutine { continuation ->
             bridge.fetchAndActivate { error ->
                 if (error != null) {
-                    continuation.resumeWithException(error.toDataException())
+                    continuation.resumeWithException(error.toDataException().withOperation("fetch remote config"))
                 } else {
                     continuation.resume(Unit)
                 }

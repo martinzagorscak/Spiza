@@ -6,6 +6,7 @@ import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigFetchThrottledException
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigSettings
 import com.mzagorscak.spiza.crash.DataException
+import com.mzagorscak.spiza.data.dataCall
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
@@ -34,11 +35,13 @@ class FirebaseRemoteConfigDataSource(
 
     override suspend fun fetchAndActivate() {
         setup.await()
-        try {
-            remoteConfig.fetchAndActivate().await()
-        } catch (throttled: FirebaseRemoteConfigFetchThrottledException) {
-            // Same as iOS: throttling is temporary and not a bug, so it is classified like being offline.
-            throw DataException(reason = DataException.Reason.Offline, message = throttled.message, cause = throttled)
+        dataCall("fetch remote config") {
+            try {
+                remoteConfig.fetchAndActivate().await()
+            } catch (throttled: FirebaseRemoteConfigFetchThrottledException) {
+                // Same as iOS: throttling is temporary and not a bug, so it is classified like being offline.
+                throw DataException(reason = DataException.Reason.Offline, message = throttled.message, cause = throttled)
+            }
         }
     }
 

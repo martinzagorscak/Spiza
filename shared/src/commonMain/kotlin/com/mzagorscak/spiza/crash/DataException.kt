@@ -2,8 +2,9 @@ package com.mzagorscak.spiza.crash
 
 /**
  * A data source failure with a platform-independent [reason], so callers can decide how to log and present it
- * without knowing about Firebase. Platform SDK exceptions (e.g. `FirebaseFirestoreException` on Android) are
- * classified by [dataErrorReason] without being wrapped; iOS bridges report their errors as [DataException].
+ * without knowing about Firebase. Data sources tag every failure with the operation that failed (`withOperation`, or
+ * `dataCall` on Android), which wraps the original - e.g. a `FirebaseFirestoreException` on Android or the [DataException]
+ * an iOS bridge error maps to - as the cause; [dataErrorReason] looks through causes, so the classification is unchanged.
  */
 class DataException(
     val reason: Reason,

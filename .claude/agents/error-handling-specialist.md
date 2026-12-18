@@ -18,7 +18,7 @@ For the flow you are given:
    - ViewModel: `launchSafely` for every action (error state in `onError`), `catchAndRecord` on every stream emitting an error state; `retry()` via a retry trigger
    - state: `Error` body state and/or transient `ContentErrorState`, cleared via `onErrorShown()`
    - UI: `FallbackState` with lottie error + retry CTA, or a transient message; localized strings in EN + HR
-   - iOS: bridge `BridgeError` → `error.toDataException()` in `Ios<X>DataSource`
+   - iOS: bridge `BridgeError` → `error.toDataException().withOperation("<verb> <path>")` in `Ios<X>DataSource`; Android: `dataCall("<verb> <path>") { }` around each Firebase call
 4. Add unit tests for the error paths (fake that throws → expected state + crash logger called) per `.claude/rules/testing.md`.
 5. Verify with ktlintCheck, testAndroidHostTest, assembleDebug.
 

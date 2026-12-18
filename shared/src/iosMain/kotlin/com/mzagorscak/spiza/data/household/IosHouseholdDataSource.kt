@@ -1,6 +1,7 @@
 package com.mzagorscak.spiza.data.household
 
 import com.mzagorscak.spiza.crash.DataException
+import com.mzagorscak.spiza.crash.withOperation
 import com.mzagorscak.spiza.data.BridgeError
 import com.mzagorscak.spiza.data.household.model.ArticleItemDto
 import com.mzagorscak.spiza.data.household.model.HouseholdDto
@@ -16,13 +17,16 @@ import kotlin.coroutines.resumeWithException
 class IosHouseholdDataSource(
     private val bridge: IosHouseholdBridge,
 ) : HouseholdDataSource {
+    // Some bridge methods (join key create/delete, delete household, clear checked items) run a query and a batch in one
+    // Swift call, so Kotlin can't tell which step failed: their operations name both as "query ... + batch ...".
     override suspend fun createHouseholdJoinKey(userId: String): String =
         suspendCancellableCoroutine { continuation ->
             bridge.createHouseholdJoinKey(userId) { key, error ->
                 if (key != null) {
                     continuation.resume(key)
                 } else {
-                    continuation.resumeWithException(error.orUnknown("Creating join key failed"))
+                    val operation = "query joinKeys where userId == $userId + batch replace join key of user $userId"
+                    continuation.resumeWithException(error.orUnknown("Creating join key failed").withOperation(operation))
                 }
             }
         }
@@ -33,7 +37,11 @@ class IosHouseholdDataSource(
                 if (error == null) {
                     continuation.resume(Unit)
                 } else {
-                    continuation.resumeWithException(error.toDataException())
+                    continuation.resumeWithException(
+                        error.toDataException().withOperation(
+                            "query joinKeys where userId == $userId + batch delete join keys of user $userId",
+                        ),
+                    )
                 }
             }
         }
@@ -46,7 +54,9 @@ class IosHouseholdDataSource(
                         if (error == null) {
                             continuation.resume(key)
                         } else {
-                            continuation.resumeWithException(error.toDataException())
+                            continuation.resumeWithException(
+                                error.toDataException().withOperation("query joinKeys where userId == $userId"),
+                            )
                         }
                     }
                 }
@@ -59,7 +69,8 @@ class IosHouseholdDataSource(
                 if (error == null) {
                     continuation.resume(userId)
                 } else {
-                    continuation.resumeWithException(error.toDataException())
+                    // The join key is a document id but also a secret, so it is never part of the operation.
+                    continuation.resumeWithException(error.toDataException().withOperation("get joinKeys/<key>"))
                 }
             }
         }
@@ -68,14 +79,21 @@ class IosHouseholdDataSource(
         householdId: String,
         userId: String,
         joinKey: String,
-    ) = write { bridge.addMemberToHousehold(householdId, userId, joinKey, it) }
+    ) = write(operation = "batch add member $userId to household $householdId and delete joinKeys/<key>") {
+        bridge.addMemberToHousehold(householdId, userId, joinKey, it)
+    }
 
     override suspend fun removeMemberFromHousehold(
         householdId: String,
         memberId: String,
-    ) = write { bridge.removeMemberFromHousehold(householdId, memberId, it) }
+    ) = write(operation = "update households/$householdId remove member $memberId") {
+        bridge.removeMemberFromHousehold(householdId, memberId, it)
+    }
 
-    override suspend fun deleteHousehold(householdId: String) = write { bridge.deleteHousehold(householdId, it) }
+    override suspend fun deleteHousehold(householdId: String) =
+        write(
+            operation = "query households/$householdId/items + batch delete household $householdId",
+        ) { bridge.deleteHousehold(householdId, it) }
 
     override fun observeHouseholds(userId: String): Flow<List<HouseholdDto>> =
         callbackFlow {
@@ -83,7 +101,7 @@ class IosHouseholdDataSource(
                 bridge.observeHouseholds(
                     userId = userId,
                     onChange = { trySend(it) },
-                    onError = { close(it.toDataException()) },
+                    onError = { close(it.toDataException().withOperation("listen households where joinedMembers contains $userId")) },
                 )
             awaitClose { handle.remove() }
         }
@@ -94,7 +112,7 @@ class IosHouseholdDataSource(
                 bridge.observeItems(
                     householdId = householdId,
                     onChange = { trySend(it) },
-                    onError = { close(it.toDataException()) },
+                    onError = { close(it.toDataException().withOperation("listen households/$householdId/items")) },
                 )
             awaitClose { handle.remove() }
         }
@@ -109,7 +127,10 @@ class IosHouseholdDataSource(
                 if (id != null) {
                     continuation.resume(id)
                 } else {
-                    continuation.resumeWithException(error.orUnknown("Creating household failed"))
+                    // The id is generated by the bridge and unknown on failure.
+                    continuation.resumeWithException(
+                        error.orUnknown("Creating household failed").withOperation("set households/<new> (owner $ownerId)"),
+                    )
                 }
             }
         }
@@ -118,47 +139,55 @@ class IosHouseholdDataSource(
         householdId: String,
         name: String,
         description: String,
-    ) = write { bridge.updateHousehold(householdId, name, description, it) }
+    ) = write(operation = "update households/$householdId") { bridge.updateHousehold(householdId, name, description, it) }
 
     override suspend fun addItem(
         householdId: String,
         text: String,
         position: Double,
-    ) = write { bridge.addItem(householdId, text, position, it) }
+    ) = write(operation = "set households/$householdId/items/<new>") { bridge.addItem(householdId, text, position, it) }
 
     override suspend fun updateItemText(
         householdId: String,
         itemId: String,
         text: String,
-    ) = write { bridge.updateItemText(householdId, itemId, text, it) }
+    ) = write(operation = "update households/$householdId/items/$itemId") { bridge.updateItemText(householdId, itemId, text, it) }
 
     override suspend fun setItemChecked(
         householdId: String,
         itemId: String,
         isChecked: Boolean,
         position: Double,
-    ) = write { bridge.setItemChecked(householdId, itemId, isChecked, position, it) }
+    ) = write(operation = "update households/$householdId/items/$itemId") {
+        bridge.setItemChecked(householdId, itemId, isChecked, position, it)
+    }
 
     override suspend fun moveItem(
         householdId: String,
         itemId: String,
         position: Double,
-    ) = write { bridge.moveItem(householdId, itemId, position, it) }
+    ) = write(operation = "update households/$householdId/items/$itemId") { bridge.moveItem(householdId, itemId, position, it) }
 
     override suspend fun deleteItem(
         householdId: String,
         itemId: String,
-    ) = write { bridge.deleteItem(householdId, itemId, it) }
+    ) = write(operation = "delete households/$householdId/items/$itemId") { bridge.deleteItem(householdId, itemId, it) }
 
-    override suspend fun clearCheckedItems(householdId: String) = write { bridge.clearCheckedItems(householdId, it) }
+    override suspend fun clearCheckedItems(householdId: String) =
+        write(
+            operation = "query households/$householdId/items where isChecked == true + batch clear checked items of household $householdId",
+        ) { bridge.clearCheckedItems(householdId, it) }
 
-    private suspend fun write(block: (onComplete: (BridgeError?) -> Unit) -> Unit) {
+    private suspend fun write(
+        operation: String,
+        block: (onComplete: (BridgeError?) -> Unit) -> Unit,
+    ) {
         suspendCancellableCoroutine { continuation ->
             block { error ->
                 if (error == null) {
                     continuation.resume(Unit)
                 } else {
-                    continuation.resumeWithException(error.toDataException())
+                    continuation.resumeWithException(error.toDataException().withOperation(operation))
                 }
             }
         }
