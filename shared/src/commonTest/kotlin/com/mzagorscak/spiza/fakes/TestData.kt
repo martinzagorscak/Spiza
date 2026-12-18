@@ -2,8 +2,10 @@ package com.mzagorscak.spiza.fakes
 
 import com.mzagorscak.spiza.auth.AuthUser
 import com.mzagorscak.spiza.data.household.model.HouseholdDto
+import com.mzagorscak.spiza.data.recipe.model.RecipeDto
 import com.mzagorscak.spiza.domain.model.ArticleItem
 import com.mzagorscak.spiza.domain.model.Household
+import com.mzagorscak.spiza.domain.model.Recipe
 import com.mzagorscak.spiza.domain.model.UserProfile
 
 val TEST_USER = AuthUser(uid = "user-1", displayName = "Ana", email = "ana@example.com", photoUrl = null)
@@ -28,3 +30,17 @@ fun item(
     isChecked: Boolean = false,
     position: Double,
 ) = ArticleItem(id = id, text = text, isChecked = isChecked, position = position)
+
+fun recipe(
+    id: String,
+    name: String = id,
+    link: String? = null,
+    note: String? = "note",
+) = Recipe(id = id, name = name, link = link, note = note)
+
+fun recipeDto(
+    id: String,
+    name: String = id,
+    link: String = "",
+    note: String = "note",
+) = RecipeDto(id = id, name = name, link = link, note = note)
