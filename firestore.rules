@@ -76,6 +76,33 @@ service cloud.firestore {
         allow read, delete: if isMember(household());
         allow create, update: if isMember(household()) && validItem(request.resource.data);
       }
+
+      // Recipes are shared by the household: any member may read, create, edit and delete any of them.
+      // The per-household recipe limit is enforced by the app (rules can not count documents), like the item limit.
+      match /recipes/{recipeId} {
+        function household() {
+          return get(/databases/$(database)/documents/households/$(householdId)).data;
+        }
+
+        // The app always writes all three fields; an empty link or note means "none", but a recipe needs at least one of them.
+        // The app trims the input and normalizes the link to http(s), so these checks only reject writes that bypass the app.
+        function validRecipe(data) {
+          return data.keys().hasOnly(['name', 'link', 'note'])
+              && data.keys().hasAll(['name', 'link', 'note'])
+              && data.name is string
+              && data.link is string
+              && data.note is string
+              && data.name.trim().size() > 0
+              && data.name.size() <= 100
+              && data.link.size() <= 2048
+              && data.note.size() <= 3000
+              && (data.link.size() > 0 || data.note.size() > 0)
+              && (data.link.size() == 0 || data.link.matches('https?://[^\\s]+'));
+        }
+
+        allow read, delete: if isMember(household());
+        allow create, update: if isMember(household()) && validRecipe(request.resource.data);
+      }
     }
 
     match /users/{userId} {
