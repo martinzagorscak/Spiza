@@ -3,9 +3,12 @@ import Foundation
 import Shared
 
 final class SwiftAccountBridge: NSObject, IosAccountBridge {
-    // Same as FirestoreAccountDataSource: server reads only, then ONE batch, so a rejected write (e.g. by the rules) leaves the
-    // account untouched instead of half-deleted. At most 3 households per user, each owned one with at most 100 items, plus the
-    // join key and the profile (~310 writes) stays below the 500 writes limit; above it Firestore rejects the whole batch.
+    // Same as FirestoreAccountDataSource. Not one batch: 3 owned households, each with up to 100 items and 100 recipes, exceed the
+    // 500 writes limit. So each owned household is deleted atomically with its subcollections in its own batch (<= 201 writes),
+    // one after another, and a final batch deletes the join keys, the memberships and the profile. If a batch fails, the owned
+    // households deleted before it stay deleted, but the account (profile, join key, other memberships) is untouched and a retry
+    // resumes, because everything is re-queried. Server reads only; the first error is reported and nothing after it is attempted.
+    // The join keys are read before the memberships, so a key consumed in between makes the final batch fail.
     func deleteAccountData(userId: String, onComplete: @escaping (BridgeError?) -> Void) {
         let fields = HouseholdFields.shared
         let firestore = Firestore.firestore()
@@ -38,16 +41,14 @@ final class SwiftAccountBridge: NSObject, IosAccountBridge {
                                 joinedHouseholds.append(household.reference)
                             }
                         }
-                        Self.itemsOf(ownedHouseholds) { items, error in
+                        // Also for the other members: a household can not exist without its owner.
+                        Self.deleteOwnedHouseholds(ownedHouseholds[...]) { error in
                             if let error = error {
                                 onComplete(error.toBridgeError())
                                 return
                             }
                             let batch = firestore.batch()
                             joinKeySnapshot?.documents.forEach { batch.deleteDocument($0.reference) }
-                            items.forEach { batch.deleteDocument($0) }
-                            // Also for the other members: a household can not exist without its owner.
-                            ownedHouseholds.forEach { batch.deleteDocument($0) }
                             joinedHouseholds.forEach {
                                 batch.updateData([fields.JOINED_MEMBERS: FieldValue.arrayRemove([userId])], forDocument: $0)
                             }
@@ -60,33 +61,42 @@ final class SwiftAccountBridge: NSObject, IosAccountBridge {
             }
     }
 
-    /// Firestore does not delete subcollections, so the items of owned households go in the same batch. First error wins.
-    private static func itemsOf(
-        _ households: [DocumentReference],
-        completion: @escaping ([DocumentReference], Error?) -> Void
+    /// One household after another, each in its own batch; stops at the first error.
+    private static func deleteOwnedHouseholds(
+        _ households: ArraySlice<DocumentReference>,
+        completion: @escaping (Error?) -> Void
     ) {
-        let lock = NSLock()
-        let group = DispatchGroup()
-        var items: [DocumentReference] = []
-        var firstError: Error?
-
-        for household in households {
-            group.enter()
-            household.collection(HouseholdFields.shared.ITEMS).getDocuments(source: .server) { snapshot, error in
-                lock.lock()
-                if let error = error {
-                    if firstError == nil { firstError = error }
-                } else {
-                    items.append(contentsOf: snapshot?.documents.map { $0.reference } ?? [])
-                }
-                lock.unlock()
-                group.leave()
-            }
+        guard let household = households.first else {
+            completion(nil)
+            return
         }
+        Self.deleteOwnedHousehold(household) { error in
+            if let error = error {
+                completion(error)
+                return
+            }
+            Self.deleteOwnedHouseholds(households.dropFirst(), completion: completion)
+        }
+    }
 
-        // On main, like Firestore's own completion callbacks, so the batch below is built on the same queue as without items.
-        group.notify(queue: .main) {
-            completion(items, firstError)
+    /// Firestore does not delete subcollections, so the items and recipes go in the same batch as the household.
+    private static func deleteOwnedHousehold(_ household: DocumentReference, completion: @escaping (Error?) -> Void) {
+        household.collection(HouseholdFields.shared.ITEMS).getDocuments(source: .server) { itemSnapshot, error in
+            if let error = error {
+                completion(error)
+                return
+            }
+            household.collection(RecipeFields.shared.RECIPES).getDocuments(source: .server) { recipeSnapshot, error in
+                if let error = error {
+                    completion(error)
+                    return
+                }
+                let batch = Firestore.firestore().batch()
+                itemSnapshot?.documents.forEach { batch.deleteDocument($0.reference) }
+                recipeSnapshot?.documents.forEach { batch.deleteDocument($0.reference) }
+                batch.deleteDocument(household)
+                batch.commit(completion: completion)
+            }
         }
     }
 }

@@ -7,16 +7,19 @@ import com.google.firebase.firestore.Source
 import com.mzagorscak.spiza.crash.DataException
 import com.mzagorscak.spiza.data.dataCall
 import com.mzagorscak.spiza.data.household.HouseholdFields
+import com.mzagorscak.spiza.data.recipe.RecipeFields
 import com.mzagorscak.spiza.data.user.UserFields
 import kotlinx.coroutines.tasks.await
 
 class FirestoreAccountDataSource(
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
 ) : AccountDataSource {
-    // One batch, so a rejected write (e.g. by the rules) leaves the account untouched instead of half-deleted. It stays far below
-    // the 500 writes limit: at most 3 households per user (ConstraintsManager), each owned one with at most 100 items, plus the
-    // join key and the profile (~310 writes). Above the limit Firestore rejects the whole batch, which still deletes nothing.
-    // Server reads only: the batch must act on the current memberships and items, never on a stale cache.
+    // Not one batch: 3 owned households (ConstraintsManager), each with up to 100 items and 100 recipes, exceed the 500 writes
+    // limit. So each owned household is deleted atomically with its subcollections in its own batch (<= 201 writes), one after
+    // another, and a final batch deletes the join keys, the memberships and the profile. If a batch fails, the owned households
+    // deleted before it stay deleted, but the account (profile, join key, other memberships) is untouched and a retry resumes,
+    // because everything is re-queried. Server reads only: the batches must act on the current data, never on a stale cache.
+    // The join keys are read before the memberships, so a key consumed in between makes the final batch fail (see the KDoc).
     override suspend fun deleteAccountData(userId: String) {
         val joinKeys =
             dataCall("query joinKeys where userId == $userId") {
@@ -49,25 +52,43 @@ class FirestoreAccountDataSource(
                     )
             if (ownerId == userId) ownedHouseholds += household.reference else joinedHouseholds += household.reference
         }
-        // Firestore does not delete subcollections, so the items of owned households go in the same batch.
-        val items =
-            ownedHouseholds.flatMap { household ->
-                dataCall("query households/${household.id}/items") {
-                    household
-                        .collection(HouseholdFields.ITEMS)
-                        .get(Source.SERVER)
-                        .await()
-                        .documents
-                }.map { it.reference }
-            }
+
+        // Also for the other members: a household can not exist without its owner.
+        ownedHouseholds.forEach { household -> deleteOwnedHousehold(household = household, userId = userId) }
 
         val batch = firestore.batch()
         joinKeys.forEach { batch.delete(it.reference) }
-        items.forEach { batch.delete(it) }
-        // Also for the other members: a household can not exist without its owner.
-        ownedHouseholds.forEach { batch.delete(it) }
         joinedHouseholds.forEach { batch.update(it, HouseholdFields.JOINED_MEMBERS, FieldValue.arrayRemove(userId)) }
         batch.delete(firestore.collection(UserFields.COLLECTION_USERS).document(userId))
         dataCall("batch delete account data of user $userId") { batch.commit().await() }
+    }
+
+    // Firestore does not delete subcollections, so the items and recipes go in the same batch as the household.
+    private suspend fun deleteOwnedHousehold(
+        household: DocumentReference,
+        userId: String,
+    ) {
+        val items =
+            dataCall("query households/${household.id}/items") {
+                household
+                    .collection(HouseholdFields.ITEMS)
+                    .get(Source.SERVER)
+                    .await()
+                    .documents
+            }
+        val recipes =
+            dataCall("query households/${household.id}/recipes") {
+                household
+                    .collection(RecipeFields.RECIPES)
+                    .get(Source.SERVER)
+                    .await()
+                    .documents
+            }
+
+        val batch = firestore.batch()
+        items.forEach { batch.delete(it.reference) }
+        recipes.forEach { batch.delete(it.reference) }
+        batch.delete(household)
+        dataCall("batch delete owned household ${household.id} of user $userId") { batch.commit().await() }
     }
 }

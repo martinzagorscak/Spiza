@@ -57,7 +57,8 @@ internal class AccountRepositoryImpl(
         // phase is bounded by its timeout, so this can not hang.
         withContext(NonCancellable) {
             // The remote data goes while the user still exists: the rules only let a signed-in member or owner delete it.
-            // One batch: a rejected write deletes nothing, so the user keeps a complete account to retry with.
+            // A rejected write leaves the profile, join key and memberships in place (at most some owned households are already
+            // deleted), so the user keeps an account to retry with.
             withTimeoutOrNull(DELETE_ACCOUNT_DATA_TIMEOUT_MS.milliseconds) { accountDataSource.deleteAccountData(userId) }
                 ?: throw DataException(
                     reason = DataException.Reason.Offline,

@@ -22,6 +22,10 @@ final class SwiftHouseholdBridge: NSObject, IosHouseholdBridge {
         households.document(householdId).collection(HouseholdFields.shared.ITEMS)
     }
 
+    private func recipes(_ householdId: String) -> CollectionReference {
+        households.document(householdId).collection(RecipeFields.shared.RECIPES)
+    }
+
     private func ownJoinKeys(_ userId: String) -> Query {
         joinKeys.whereField(HouseholdFields.shared.USER_ID, isEqualTo: userId)
     }
@@ -106,18 +110,27 @@ final class SwiftHouseholdBridge: NSObject, IosHouseholdBridge {
             ], completion: completion(onComplete))
     }
 
-    // Firestore does not delete subcollections, so the items go in the same batch as the household.
+    // Firestore does not delete subcollections, so the items and recipes go in the same batch as the household
+    // (a batch allows 500 writes, far above the 100 items + 100 recipes + 1 household that ConstraintsManager allows).
     func deleteHousehold(householdId: String, onComplete: @escaping (BridgeError?) -> Void) {
-        items(householdId).getDocuments { snapshot, error in
+        items(householdId).getDocuments { itemSnapshot, error in
             if let error = error {
                 onComplete(error.toBridgeError())
                 return
             }
 
-            let batch = Firestore.firestore().batch()
-            snapshot?.documents.forEach { batch.deleteDocument($0.reference) }
-            batch.deleteDocument(self.households.document(householdId))
-            batch.commit(completion: self.completion(onComplete))
+            self.recipes(householdId).getDocuments { recipeSnapshot, error in
+                if let error = error {
+                    onComplete(error.toBridgeError())
+                    return
+                }
+
+                let batch = Firestore.firestore().batch()
+                itemSnapshot?.documents.forEach { batch.deleteDocument($0.reference) }
+                recipeSnapshot?.documents.forEach { batch.deleteDocument($0.reference) }
+                batch.deleteDocument(self.households.document(householdId))
+                batch.commit(completion: self.completion(onComplete))
+            }
         }
     }
 

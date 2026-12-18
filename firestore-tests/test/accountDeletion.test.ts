@@ -4,6 +4,7 @@ import {
   arrayUnion,
   collection,
   doc,
+  type DocumentReference,
   type Firestore,
   getDoc,
   getDocs,
@@ -14,7 +15,7 @@ import {
   type WriteBatch,
 } from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { asUser, createTestEnvironment, household, item, JOIN_KEY, MEMBER, OWNER, seed, STRANGER } from "./setup";
+import { asUser, createTestEnvironment, household, item, JOIN_KEY, MEMBER, OWNER, recipe, seed, STRANGER } from "./setup";
 
 let env: RulesTestEnvironment;
 
@@ -37,40 +38,66 @@ const JOINED_ID = "household-joined";
 const ADDED_ID = "household-added";
 const SECOND_JOIN_KEY = "4f7c1f0e-0000-4000-8000-000000000002";
 
-// ConstraintsManager limits (client-side): HOUSEHOLDS_PER_USER and ITEMS_PER_HOUSEHOLD.
+// ConstraintsManager limits (client-side): HOUSEHOLDS_PER_USER, ITEMS_PER_HOUSEHOLD and RECIPES_PER_HOUSEHOLD.
 const MAX_HOUSEHOLDS = 3;
 const MAX_ITEMS = 100;
+const MAX_RECIPES = 100;
+
+type AddWrites = (batch: WriteBatch) => void;
+
+interface AccountDeletion {
+  owned: DocumentReference[];
+  /** The final batch: join keys, leaving the other households, the profile. Not yet committed. */
+  finalBatch: WriteBatch;
+}
 
 /**
- * The same reads and the same single batch as the client's account deletion: own join keys, every household the user is
- * a member of and the items of the ones they own, then ONE batch that deletes the keys, the owned households with their
- * items, leaves the other households and deletes the profile. Returns the batch after the reads, not yet committed.
+ * The same reads as the client's account deletion, in the same order: own join keys, then every household the user is a
+ * member of. Returns the owned households (deleted by [deleteOwnedHouseholds]) and the final batch, not yet committed.
  */
-async function prepareAccountDeletion(db: Firestore, uid: string): Promise<WriteBatch> {
+async function prepareAccountDeletion(db: Firestore, uid: string): Promise<AccountDeletion> {
   const keys = await assertSucceeds(getDocs(query(collection(db, "joinKeys"), where("userId", "==", uid))));
   const households = await assertSucceeds(
     getDocs(query(collection(db, "households"), where("joinedMembers", "array-contains", uid))),
   );
-  const owned = households.docs.filter((it) => it.data().ownerId === uid);
+  const owned = households.docs.filter((it) => it.data().ownerId === uid).map((it) => it.ref);
   const joined = households.docs.filter((it) => it.data().ownerId !== uid);
-  const ownedItems = await Promise.all(
-    owned.map((it) => assertSucceeds(getDocs(collection(db, "households", it.id, "items")))),
-  );
 
-  const batch = writeBatch(db);
-  keys.docs.forEach((it) => batch.delete(it.ref));
-  ownedItems.forEach((items) => items.docs.forEach((it) => batch.delete(it.ref)));
-  owned.forEach((it) => batch.delete(it.ref));
-  joined.forEach((it) => batch.update(it.ref, { joinedMembers: arrayRemove(uid) }));
-  batch.delete(doc(db, "users", uid));
-  return batch;
+  const finalBatch = writeBatch(db);
+  keys.docs.forEach((it) => finalBatch.delete(it.ref));
+  joined.forEach((it) => finalBatch.update(it.ref, { joinedMembers: arrayRemove(uid) }));
+  finalBatch.delete(doc(db, "users", uid));
+  return { owned, finalBatch };
 }
 
-/** [prepareAccountDeletion] and commit; [extra] adds writes to the batch before it is committed. */
-async function deleteAccount(db: Firestore, uid: string, extra: (batch: WriteBatch) => void = () => {}): Promise<void> {
-  const batch = await prepareAccountDeletion(db, uid);
-  extra(batch);
-  await batch.commit();
+/**
+ * Like the client: one owned household after another, each read and deleted with its items and recipes in its own batch.
+ * [extra] adds writes to every household's batch before it is committed.
+ */
+async function deleteOwnedHouseholds(db: Firestore, owned: DocumentReference[], extra: AddWrites = () => {}): Promise<void> {
+  for (const household of owned) {
+    const items = await assertSucceeds(getDocs(collection(db, "households", household.id, "items")));
+    const recipes = await assertSucceeds(getDocs(collection(db, "households", household.id, "recipes")));
+    const batch = writeBatch(db);
+    items.docs.forEach((it) => batch.delete(it.ref));
+    recipes.docs.forEach((it) => batch.delete(it.ref));
+    batch.delete(household);
+    extra(batch);
+    await batch.commit();
+  }
+}
+
+/** The whole client account deletion; [extraFinal] / [extraOwned] add writes to the final / every owned household's batch. */
+async function deleteAccount(
+  db: Firestore,
+  uid: string,
+  extraFinal: AddWrites = () => {},
+  extraOwned: AddWrites = () => {},
+): Promise<void> {
+  const { owned, finalBatch } = await prepareAccountDeletion(db, uid);
+  await deleteOwnedHouseholds(db, owned, extraOwned);
+  extraFinal(finalBatch);
+  await finalBatch.commit();
 }
 
 /** Same batch as the client's addMemberToHousehold: add the key's user and consume (delete) the key. */
@@ -89,7 +116,11 @@ async function allPaths(): Promise<string[]> {
       for (const it of (await getDocs(collection(admin, name))).docs) {
         paths.push(it.ref.path);
         if (name === "households") {
-          (await getDocs(collection(admin, "households", it.id, "items"))).docs.forEach((item) => paths.push(item.ref.path));
+          for (const subcollection of ["items", "recipes"]) {
+            (await getDocs(collection(admin, "households", it.id, subcollection))).docs.forEach((child) =>
+              paths.push(child.ref.path),
+            );
+          }
         }
       }
     }
@@ -97,14 +128,16 @@ async function allPaths(): Promise<string[]> {
   return paths.sort();
 }
 
-describe("account deletion: one batch", () => {
+describe("account deletion: a batch per owned household, then a final batch", () => {
   beforeEach(async () => {
     await seed(env, async (db) => {
       await setDoc(doc(db, "households", OWNED_ID), household({ ownerId: MEMBER, joinedMembers: [MEMBER, OWNER] }));
       await setDoc(doc(db, "households", OWNED_ID, "items", "item-1"), item({ text: "Milk" }));
       await setDoc(doc(db, "households", OWNED_ID, "items", "item-2"), item({ text: "Bread", isChecked: true, position: 2048 }));
+      await setDoc(doc(db, "households", OWNED_ID, "recipes", "recipe-1"), recipe());
       await setDoc(doc(db, "households", JOINED_ID), household({ ownerId: OWNER, joinedMembers: [OWNER, MEMBER] }));
       await setDoc(doc(db, "households", JOINED_ID, "items", "item-1"), item());
+      await setDoc(doc(db, "households", JOINED_ID, "recipes", "recipe-1"), recipe({ name: "Gulaš" }));
       await setDoc(doc(db, "joinKeys", JOIN_KEY), { userId: MEMBER });
       await setDoc(doc(db, "joinKeys", SECOND_JOIN_KEY), { userId: MEMBER });
       await setDoc(doc(db, "users", MEMBER), { name: "Ana", email: "ana@example.com" });
@@ -112,13 +145,14 @@ describe("account deletion: one batch", () => {
     });
   });
 
-  it("deletes everything the user owns and leaves the other households, in one batch", async () => {
+  it("deletes everything the user owns and leaves the other households", async () => {
     await assertSucceeds(deleteAccount(asUser(env, MEMBER), MEMBER));
 
-    // Nothing of the user is left; the other member's household, its items and profile still exist without them.
+    // Nothing of the user is left; the other member's household, its items, recipes and profile still exist without them.
     expect(await allPaths()).toEqual([
       `households/${JOINED_ID}`,
       `households/${JOINED_ID}/items/item-1`,
+      `households/${JOINED_ID}/recipes/recipe-1`,
       `users/${OWNER}`,
     ]);
     await seed(env, async (admin) => {
@@ -127,8 +161,9 @@ describe("account deletion: one batch", () => {
   });
 
   // Worst case the app allows (and a bit more: membership of other households on top of the owned maximum, which a race
-  // between two devices could produce). Proves 308 writes and the item rule's get() of the parent fit in one batch.
-  it("deletes the maximum number of owned households and items in one batch", async () => {
+  // between two devices could produce). Together far above the 500 writes of one batch; proves that each household's 201
+  // writes and the item and recipe rules' get() of the parent fit in its own batch.
+  it("deletes the maximum number of owned households with their items and recipes", async () => {
     await seed(env, async (db) => {
       for (let h = 0; h < MAX_HOUSEHOLDS; h++) {
         const id = `max-household-${h}`;
@@ -136,6 +171,9 @@ describe("account deletion: one batch", () => {
         batch.set(doc(db, "households", id), household({ ownerId: STRANGER, joinedMembers: [STRANGER] }));
         for (let i = 0; i < MAX_ITEMS; i++) {
           batch.set(doc(db, "households", id, "items", `item-${i}`), item({ position: i * 1024 }));
+        }
+        for (let r = 0; r < MAX_RECIPES; r++) {
+          batch.set(doc(db, "households", id, "recipes", `recipe-${r}`), recipe({ name: `Recipe ${r}` }));
         }
         await batch.commit();
       }
@@ -156,7 +194,7 @@ describe("account deletion: one batch", () => {
     const strangers = before.filter(
       (path) => path.includes("max-household") || path.includes("stranger-key") || path === `users/${STRANGER}`,
     );
-    expect(strangers.length).toBe(MAX_HOUSEHOLDS * (MAX_ITEMS + 1) + 3);
+    expect(strangers.length).toBe(MAX_HOUSEHOLDS * (MAX_ITEMS + MAX_RECIPES + 1) + 3);
     expect(after).toEqual(before.filter((path) => strangers.includes(path) === false));
     await seed(env, async (admin) => {
       for (const id of ["stranger-other", "stranger-other-2"]) {
@@ -167,19 +205,44 @@ describe("account deletion: one batch", () => {
 
   // region Error handling
 
-  it.each([
-    ["deleting another user's profile", (db: Firestore) => (batch: WriteBatch) => batch.delete(doc(db, "users", OWNER))],
-    ["deleting a household the user does not own", (db: Firestore) => (batch: WriteBatch) => batch.delete(doc(db, "households", JOINED_ID))],
-    ["deleting an item of a household the user is not a member of", (db: Firestore) => (batch: WriteBatch) => batch.delete(doc(db, "households", "foreign", "items", "item-1"))],
-  ])("rejects the whole batch and deletes nothing when it also contains %s", async (_, rejectedWrite) => {
+  const rejectedWrites: [string, (db: Firestore) => AddWrites][] = [
+    ["deleting another user's profile", (db) => (batch) => batch.delete(doc(db, "users", OWNER))],
+    ["deleting a household the user does not own", (db) => (batch) => batch.delete(doc(db, "households", JOINED_ID))],
+    ["deleting an item of a household the user is not a member of", (db) => (batch) => batch.delete(doc(db, "households", "foreign", "items", "item-1"))],
+    ["deleting a recipe of a household the user is not a member of", (db) => (batch) => batch.delete(doc(db, "households", "foreign", "recipes", "recipe-1"))],
+  ];
+
+  // The owned households are already deleted by then, but the account itself (profile, join keys, memberships) is intact.
+  it.each(rejectedWrites)("rejects the whole final batch when it also contains %s, and a retry succeeds", async (_, rejectedWrite) => {
     await seed(env, async (db) => {
       await setDoc(doc(db, "households", "foreign"), household({ ownerId: OWNER, joinedMembers: [OWNER] }));
       await setDoc(doc(db, "households", "foreign", "items", "item-1"), item());
+      await setDoc(doc(db, "households", "foreign", "recipes", "recipe-1"), recipe());
     });
     const before = await allPaths();
     const db = asUser(env, MEMBER);
 
     await assertFails(deleteAccount(db, MEMBER, rejectedWrite(db)));
+
+    expect(await allPaths()).toEqual(before.filter((path) => path.startsWith(`households/${OWNED_ID}`) === false));
+    await seed(env, async (admin) => {
+      expect((await getDoc(doc(admin, "households", JOINED_ID))).data()?.joinedMembers).toEqual([OWNER, MEMBER]);
+    });
+    await assertSucceeds(deleteAccount(db, MEMBER));
+    expect((await allPaths()).filter((path) => path.includes(MEMBER) || path.includes("joinKeys"))).toEqual([]);
+  });
+
+  // Each owned household is deleted atomically with its subcollections, and nothing after a failed batch is attempted.
+  it.each(rejectedWrites)("rejects an owned household's whole batch and deletes nothing when it also contains %s", async (_, rejectedWrite) => {
+    await seed(env, async (db) => {
+      await setDoc(doc(db, "households", "foreign"), household({ ownerId: OWNER, joinedMembers: [OWNER] }));
+      await setDoc(doc(db, "households", "foreign", "items", "item-1"), item());
+      await setDoc(doc(db, "households", "foreign", "recipes", "recipe-1"), recipe());
+    });
+    const before = await allPaths();
+    const db = asUser(env, MEMBER);
+
+    await assertFails(deleteAccount(db, MEMBER, () => {}, rejectedWrite(db)));
 
     expect(await allPaths()).toEqual(before);
     await seed(env, async (admin) => {
@@ -200,18 +263,20 @@ describe("account deletion: one batch", () => {
     expect(await allPaths()).toContain(`households/${OWNED_ID}`);
   });
 
-  // The owner adds the user with their key after the deletion read the memberships: the deletion batch also deletes that key,
+  // The owner adds the user with their key after the deletion read the memberships: the final batch also deletes that key,
   // which no longer exists, so it fails as a whole instead of leaving the user in a household they never see again.
-  it("fails the deletion when the owner consumes the user's key between its reads and its commit, and a retry succeeds", async () => {
+  it("fails the final batch when the owner consumes the user's key between the reads and its commit, and a retry succeeds", async () => {
     await seed(env, (db) => setDoc(doc(db, "households", ADDED_ID), household({ ownerId: OWNER, joinedMembers: [OWNER] })));
     const db = asUser(env, MEMBER);
-    const deletion = await prepareAccountDeletion(db, MEMBER);
+    const { owned, finalBatch } = await prepareAccountDeletion(db, MEMBER);
     await assertSucceeds(addMember(asUser(env, OWNER), ADDED_ID, JOIN_KEY, MEMBER));
+    await assertSucceeds(deleteOwnedHouseholds(db, owned));
     const beforeCommit = await allPaths();
 
-    await assertFails(deletion.commit());
+    await assertFails(finalBatch.commit());
 
     expect(await allPaths()).toEqual(beforeCommit);
+    expect(beforeCommit).toContain(`users/${MEMBER}`);
     await assertSucceeds(deleteAccount(db, MEMBER));
     await seed(env, async (admin) => {
       expect((await getDoc(doc(admin, "households", ADDED_ID))).data()?.joinedMembers).toEqual([OWNER]);
