@@ -5,6 +5,8 @@ import com.mzagorscak.spiza.domain.model.Recipe
 import com.mzagorscak.spiza.domain.model.RecipeDraft
 import com.mzagorscak.spiza.domain.model.UpdateRecipeResult
 import com.mzagorscak.spiza.domain.repository.RecipeRepository
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 
 /**
  * Recipes of every household (the fake ignores the household id), in stored order: the real repository does not sort them.
@@ -12,6 +14,27 @@ import com.mzagorscak.spiza.domain.repository.RecipeRepository
  */
 class FakeRecipeRepository : RecipeRepository {
     val recipes = mutableListOf<Recipe>()
+
+    /** When set, [getRecipes] and [getRecipe] throw it after recording the request (and after their gate, if any). */
+    var getFailure: Throwable? = null
+
+    /**
+     * Gates per household id: [getRecipes] / [getRecipe] for a gated household suspend until its gate completes, like a slow
+     * fetch, and read [recipes] only then.
+     */
+    val getGates = mutableMapOf<String, CompletableDeferred<Unit>>()
+
+    /** When set, every write throws it after recording the attempt. */
+    var writeFailure: Throwable? = null
+
+    /** Writes never complete, like a write that is still waiting for the server. */
+    var neverCompleteWrites = false
+
+    /** Household id of every [getRecipes] call. */
+    val getRecipesRequests = mutableListOf<String>()
+
+    /** Household id to recipe id of every [getRecipe] call. */
+    val getRecipeRequests = mutableListOf<Pair<String, String>>()
 
     /** When set, [addRecipe] returns it without storing anything (the limit and sign-in checks live in the real repository). */
     var addResult: AddRecipeResult? = null
@@ -32,18 +55,27 @@ class FakeRecipeRepository : RecipeRepository {
 
     private var nextRecipeId = 0
 
-    override suspend fun getRecipes(householdId: String): List<Recipe> = recipes.toList()
+    override suspend fun getRecipes(householdId: String): List<Recipe> {
+        getRecipesRequests += householdId
+        read(householdId)
+        return recipes.toList()
+    }
 
     override suspend fun getRecipe(
         householdId: String,
         recipeId: String,
-    ): Recipe? = recipes.firstOrNull { it.id == recipeId }
+    ): Recipe? {
+        getRecipeRequests += householdId to recipeId
+        read(householdId)
+        return recipes.firstOrNull { it.id == recipeId }
+    }
 
     override suspend fun addRecipe(
         householdId: String,
         draft: RecipeDraft,
     ): AddRecipeResult {
         addedDrafts += householdId to draft
+        write()
         addResult?.let { return it }
         val recipeId = "recipe-new-${++nextRecipeId}"
         recipes += Recipe(id = recipeId, name = draft.name, link = draft.link, note = draft.note)
@@ -57,6 +89,7 @@ class FakeRecipeRepository : RecipeRepository {
         draft: RecipeDraft,
     ): UpdateRecipeResult {
         updatedRecipes += UpdatedRecipe(householdId = householdId, recipeId = recipeId, draft = draft)
+        write()
         val index = recipes.indexOfFirst { it.id == recipeId }
         if (index == -1) return UpdateRecipeResult.NotFound
         recipes[index] = Recipe(id = recipeId, name = draft.name, link = draft.link, note = draft.note)
@@ -68,6 +101,17 @@ class FakeRecipeRepository : RecipeRepository {
         recipeId: String,
     ) {
         deletedRecipes += householdId to recipeId
+        write()
         recipes.removeAll { it.id == recipeId }
+    }
+
+    private suspend fun read(householdId: String) {
+        getGates[householdId]?.await()
+        getFailure?.let { throw it }
+    }
+
+    private suspend fun write() {
+        writeFailure?.let { throw it }
+        if (neverCompleteWrites) awaitCancellation()
     }
 }
