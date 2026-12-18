@@ -27,8 +27,8 @@ private val LINK_PATTERN =
 
 /**
  * Turns raw editor input into a [RecipeDraft]. Must never be more lenient than `firestore.rules`
- * (name ≤ 100, link ≤ 2048 matching `https?://[^\s]+`, note ≤ 3000, link or note required): Kotlin counts UTF-16 units
- * while the rules count characters, so Kotlin lengths are never shorter.
+ * (name ≤ 100, link ≤ 2048 matching `https?://[^\s]+`, note ≤ 3000, link or note required): Kotlin `length` and the rules'
+ * `size()` both count UTF-16 units (pinned by the non-ASCII length tests in firestore-tests), so the limits match exactly.
  */
 object RecipeValidation {
     fun validate(

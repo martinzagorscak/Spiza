@@ -131,6 +131,15 @@ describe("recipes: document shape", () => {
     await assertSucceeds(addRecipe(db, recipe({ note: "n".repeat(3000) })));
   });
 
+  it("accepts non-ASCII values at the maximum length", async () => {
+    const db = asUser(env, MEMBER);
+
+    await assertSucceeds(addRecipe(db, recipe({ name: "č".repeat(100) })));
+    await assertSucceeds(addRecipe(db, recipe({ note: "ž".repeat(3000) })));
+    // size() counts UTF-16 units like Kotlin's String.length: 50 emojis are 100 units (and 400 UTF-8 bytes).
+    await assertSucceeds(addRecipe(db, recipe({ name: "🍲".repeat(50) })));
+  });
+
   // region Error handling
 
   it("rejects unknown fields", async () => {
@@ -168,6 +177,15 @@ describe("recipes: document shape", () => {
     await assertFails(addRecipe(db, recipe({ name: "n".repeat(101) })));
     await assertFails(addRecipe(db, recipe({ link: "https://" + "a".repeat(2049 - 8) })));
     await assertFails(addRecipe(db, recipe({ note: "n".repeat(3001) })));
+  });
+
+  it("rejects non-ASCII values over the maximum length", async () => {
+    const db = asUser(env, MEMBER);
+
+    await assertFails(addRecipe(db, recipe({ name: "č".repeat(101) })));
+    await assertFails(addRecipe(db, recipe({ note: "ž".repeat(3001) })));
+    // 51 code points but 101 UTF-16 units.
+    await assertFails(addRecipe(db, recipe({ name: "🍲".repeat(50) + "a" })));
   });
 
   it("rejects a recipe with neither a link nor a note", async () => {
