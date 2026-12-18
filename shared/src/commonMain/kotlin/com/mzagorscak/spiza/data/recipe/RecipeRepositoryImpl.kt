@@ -123,7 +123,13 @@ internal class RecipeRepositoryImpl(
             ?: recordNonAuthenticatedError(message = "User tried to delete recipe $recipeId of household $householdId")
                 .let { return }
 
-        dataSource.deleteRecipe(householdId = householdId, recipeId = recipeId)
+        // Like adding and updating, see WRITE_TIMEOUT_MS: offline the recipe is already gone from the local cache.
+        withTimeoutOrNull(WRITE_TIMEOUT_MS.milliseconds) {
+            dataSource.deleteRecipe(householdId = householdId, recipeId = recipeId)
+        }
+            ?: crashLogger.logWarning(
+                message = "Deleting recipe $recipeId of household $householdId timed out, it will sync when online",
+            )
     }
 
     private fun recordNonAuthenticatedError(message: String) =

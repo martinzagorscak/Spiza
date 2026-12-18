@@ -304,6 +304,31 @@ class RecipeRepositoryImplTest {
         }
 
     @Test
+    fun deleteRecipe_returnsAndLogsWarning_whenServerNeverAcknowledgesTheDelete() =
+        runTest {
+            storeRecipes(count = 1)
+            dataSource.neverAcknowledgeWrites = true
+
+            repository.deleteRecipe(householdId = HOUSEHOLD_ID, recipeId = "recipe-0")
+
+            assertThat(dataSource.deletedRecipes).containsExactly(HOUSEHOLD_ID to "recipe-0")
+            assertThat(logger.warnings).hasSize(1)
+            assertThat(logger.exceptions).isEmpty()
+        }
+
+    @Test
+    fun deleteRecipe_propagatesTheFailure_whenDeleteIsRejected() =
+        runTest {
+            storeRecipes(count = 1)
+            dataSource.writeFailure = DataException(DataException.Reason.PermissionDenied, "denied")
+
+            assertFailure {
+                repository.deleteRecipe(householdId = HOUSEHOLD_ID, recipeId = "recipe-0")
+            }.isInstanceOf<DataException>()
+            assertThat(dataSource.recipes.getValue(HOUSEHOLD_ID)).hasSize(1)
+        }
+
+    @Test
     fun deleteRecipe_doesNotDeleteAndRecordsError_whenUserIsNotSignedIn() =
         runTest {
             storeRecipes(count = 1)
