@@ -9,6 +9,7 @@ import com.mzagorscak.spiza.data.local.SpizaDatabase
 import com.mzagorscak.spiza.data.loyaltyCard.LoyaltyCardRepositoryImpl
 import com.mzagorscak.spiza.data.loyaltyCard.local.LoyaltyCardDao
 import com.mzagorscak.spiza.data.onboarding.OnboardingRepositoryImpl
+import com.mzagorscak.spiza.data.recipe.RecipeRepositoryImpl
 import com.mzagorscak.spiza.data.repository.PermissionRepositoryImpl
 import com.mzagorscak.spiza.data.settings.SettingsDataSource
 import com.mzagorscak.spiza.data.settings.SettingsDataSourceImpl
@@ -24,6 +25,7 @@ import com.mzagorscak.spiza.domain.repository.HouseholdRepository
 import com.mzagorscak.spiza.domain.repository.LoyaltyCardRepository
 import com.mzagorscak.spiza.domain.repository.OnboardingRepository
 import com.mzagorscak.spiza.domain.repository.PermissionRepository
+import com.mzagorscak.spiza.domain.repository.RecipeRepository
 import com.mzagorscak.spiza.domain.repository.SettingsRepository
 import com.mzagorscak.spiza.domain.repository.SuggestionRepository
 import com.mzagorscak.spiza.domain.repository.UserRepository
@@ -49,6 +51,14 @@ val dataModule =
                 dataSource = get(),
                 authService = get(),
                 userRepository = get(),
+                constraintsManager = get(),
+                crashLogger = get(),
+            )
+        }
+        single<RecipeRepository> {
+            RecipeRepositoryImpl(
+                dataSource = get(),
+                authService = get(),
                 constraintsManager = get(),
                 crashLogger = get(),
             )

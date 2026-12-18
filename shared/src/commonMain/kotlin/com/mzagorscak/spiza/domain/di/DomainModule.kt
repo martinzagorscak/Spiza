@@ -10,6 +10,8 @@ import com.mzagorscak.spiza.domain.usecase.AddMemberToHouseholdUseCase
 import com.mzagorscak.spiza.domain.usecase.AddMemberToHouseholdUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.AddOrUpdateSuggestionUseCase
 import com.mzagorscak.spiza.domain.usecase.AddOrUpdateSuggestionUseCaseImpl
+import com.mzagorscak.spiza.domain.usecase.AddRecipeUseCase
+import com.mzagorscak.spiza.domain.usecase.AddRecipeUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.CanAddItemToHouseholdUseCase
 import com.mzagorscak.spiza.domain.usecase.CanAddItemToHouseholdUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.CanAddMemberToHouseholdUseCase
@@ -40,6 +42,8 @@ import com.mzagorscak.spiza.domain.usecase.DeleteHouseholdUseCase
 import com.mzagorscak.spiza.domain.usecase.DeleteHouseholdUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.DeleteLoyaltyCardUseCase
 import com.mzagorscak.spiza.domain.usecase.DeleteLoyaltyCardUseCaseImpl
+import com.mzagorscak.spiza.domain.usecase.DeleteRecipeUseCase
+import com.mzagorscak.spiza.domain.usecase.DeleteRecipeUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.DeleteSuggestionUseCase
 import com.mzagorscak.spiza.domain.usecase.DeleteSuggestionUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.DetectLoyaltyCardFormatUseCase
@@ -62,6 +66,10 @@ import com.mzagorscak.spiza.domain.usecase.GetLoyaltyCardShortcutLimitUseCase
 import com.mzagorscak.spiza.domain.usecase.GetLoyaltyCardShortcutLimitUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.GetOnboardingCompletedUseCase
 import com.mzagorscak.spiza.domain.usecase.GetOnboardingCompletedUseCaseImpl
+import com.mzagorscak.spiza.domain.usecase.GetRecipeUseCase
+import com.mzagorscak.spiza.domain.usecase.GetRecipeUseCaseImpl
+import com.mzagorscak.spiza.domain.usecase.GetRecipesUseCase
+import com.mzagorscak.spiza.domain.usecase.GetRecipesUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.GetUsersUseCase
 import com.mzagorscak.spiza.domain.usecase.GetUsersUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.MoveArticleItemUseCase
@@ -128,8 +136,12 @@ import com.mzagorscak.spiza.domain.usecase.UpdateHouseholdUseCase
 import com.mzagorscak.spiza.domain.usecase.UpdateHouseholdUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.UpdateLoyaltyCardUseCase
 import com.mzagorscak.spiza.domain.usecase.UpdateLoyaltyCardUseCaseImpl
+import com.mzagorscak.spiza.domain.usecase.UpdateRecipeUseCase
+import com.mzagorscak.spiza.domain.usecase.UpdateRecipeUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.ValidateLoyaltyCardCodeUseCase
 import com.mzagorscak.spiza.domain.usecase.ValidateLoyaltyCardCodeUseCaseImpl
+import com.mzagorscak.spiza.domain.usecase.ValidateRecipeUseCase
+import com.mzagorscak.spiza.domain.usecase.ValidateRecipeUseCaseImpl
 import org.koin.dsl.module
 
 val domainModule =
@@ -219,6 +231,14 @@ val domainModule =
                 appShortcutsRepository = get(),
             )
         }
+
+        // Recipe Use Cases
+        single<GetRecipesUseCase> { GetRecipesUseCaseImpl(repository = get()) }
+        single<GetRecipeUseCase> { GetRecipeUseCaseImpl(repository = get()) }
+        single<ValidateRecipeUseCase> { ValidateRecipeUseCaseImpl(constraintsManager = get()) }
+        single<AddRecipeUseCase> { AddRecipeUseCaseImpl(repository = get(), validateRecipe = get()) }
+        single<UpdateRecipeUseCase> { UpdateRecipeUseCaseImpl(repository = get(), validateRecipe = get()) }
+        single<DeleteRecipeUseCase> { DeleteRecipeUseCaseImpl(repository = get()) }
 
         // App Update Use Cases
         single<GetAppUpdateStatusUseCase> { GetAppUpdateStatusUseCaseImpl(repository = get()) }
