@@ -19,6 +19,8 @@ import com.mzagorscak.spiza.ui.screens.loyaltyCards.details.LoyaltyCardDetailsVi
 import com.mzagorscak.spiza.ui.screens.loyaltyCards.details.LoyaltyCardDetailsViewModelImpl
 import com.mzagorscak.spiza.ui.screens.onboarding.OnboardingViewModel
 import com.mzagorscak.spiza.ui.screens.onboarding.OnboardingViewModelImpl
+import com.mzagorscak.spiza.ui.screens.recipes.RecipesViewModel
+import com.mzagorscak.spiza.ui.screens.recipes.RecipesViewModelImpl
 import com.mzagorscak.spiza.ui.screens.settings.SettingsViewModel
 import com.mzagorscak.spiza.ui.screens.settings.SettingsViewModelImpl
 import com.mzagorscak.spiza.ui.screens.shoppingList.ShoppingListViewModel
@@ -160,6 +162,13 @@ val viewModelModule = module {
             canUseAppShortcutsUseCase = get(),
             getLoyaltyCardShortcutLimitUseCase = get(),
             toggleLoyaltyCardShortcutUseCase = get(),
+            crashLogger = get(),
+        )
+    }
+    viewModel<RecipesViewModel> {
+        RecipesViewModelImpl(
+            observeHouseholdSelection = get(),
+            getRecipes = get(),
             crashLogger = get(),
         )
     }

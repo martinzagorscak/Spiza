@@ -18,6 +18,7 @@
     <!--  Screen specifics  -->
     <string name="bottom_navigation_shopping_list">Popis</string>
     <string name="bottom_navigation_loyalty_cards">Kartice</string>
+    <string name="bottom_navigation_recipes">Recepti</string>
     <string name="settings_title">Postavke</string>
     <string name="settings_section_profile">Profil</string>
     <string name="settings_user_key_label">Tvoj ključ</string>
@@ -185,4 +186,14 @@
     <string name="onboarding_sample_suggestion_bananas">Banane</string>
     <string name="onboarding_sample_suggestion_yogurt">Jogurt</string>
     <string name="onboarding_sample_suggestion_coffee">Kava</string>
+    <string name="recipes_title">Recepti</string>
+    <string name="recipes_empty_title">Još nema recepata</string>
+    <string name="recipes_empty_description">Recepti koje spremiš dijele se sa svim članovima kućanstva.</string>
+    <string name="recipes_loading_error_title">Nešto je pošlo po zlu</string>
+    <string name="recipes_loading_error_description">Nismo uspjeli učitati recepte. Provjeri vezu i pokušaj ponovno.</string>
+    <string name="recipes_no_household_title">Još nemaš kućanstvo</string>
+    <string name="recipes_no_household_description">Stvori ili pridruži se kućanstvu kako bi recepte spremao zajedno s ukućanima.</string>
+    <string name="recipes_create_household">Stvori kućanstvo</string>
+    <string name="recipes_has_link">Ima poveznicu</string>
+    <string name="recipes_link_open_error">Link se ne može otvoriti</string>
 </resources>

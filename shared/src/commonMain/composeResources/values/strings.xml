@@ -18,6 +18,7 @@
     <!--  Screen specifics  -->
     <string name="bottom_navigation_shopping_list">Shopping list</string>
     <string name="bottom_navigation_loyalty_cards">Loyalty cards</string>
+    <string name="bottom_navigation_recipes">Recipes</string>
     <string name="settings_title">Settings</string>
     <string name="settings_section_profile">Profile</string>
     <string name="settings_user_key_label">Your key</string>
@@ -185,4 +186,14 @@
     <string name="onboarding_sample_suggestion_bananas">Bananas</string>
     <string name="onboarding_sample_suggestion_yogurt">Yogurt</string>
     <string name="onboarding_sample_suggestion_coffee">Coffee</string>
+    <string name="recipes_title">Recipes</string>
+    <string name="recipes_empty_title">No recipes yet</string>
+    <string name="recipes_empty_description">Recipes you save are shared with everyone in your household.</string>
+    <string name="recipes_loading_error_title">Something went wrong</string>
+    <string name="recipes_loading_error_description">We couldn't load your recipes. Check your connection and try again.</string>
+    <string name="recipes_no_household_title">No household yet</string>
+    <string name="recipes_no_household_description">Create or join a household to save recipes together.</string>
+    <string name="recipes_create_household">Create household</string>
+    <string name="recipes_has_link">Has a link</string>
+    <string name="recipes_link_open_error">Couldn't open the link</string>
 </resources>

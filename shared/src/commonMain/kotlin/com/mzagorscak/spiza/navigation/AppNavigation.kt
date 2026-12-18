@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -57,6 +58,9 @@ import com.mzagorscak.spiza.ui.screens.loyaltyCards.details.LoyaltyCardDetailsVi
 import com.mzagorscak.spiza.ui.screens.onboarding.OnboardingScreen
 import com.mzagorscak.spiza.ui.screens.onboarding.OnboardingScreenCallbacks
 import com.mzagorscak.spiza.ui.screens.onboarding.OnboardingViewModel
+import com.mzagorscak.spiza.ui.screens.recipes.RecipesScreen
+import com.mzagorscak.spiza.ui.screens.recipes.RecipesScreenCallbacks
+import com.mzagorscak.spiza.ui.screens.recipes.RecipesViewModel
 import com.mzagorscak.spiza.ui.screens.settings.SettingsScreen
 import com.mzagorscak.spiza.ui.screens.settings.SettingsScreenCallbacks
 import com.mzagorscak.spiza.ui.screens.settings.SettingsViewModel
@@ -591,6 +595,55 @@ private fun AppNavDisplay(
                             },
                         )
                     }
+                    entry<Route.Recipes>(metadata = tabTransition) {
+                        val viewModel = koinViewModel<RecipesViewModel>()
+                        val state by viewModel.state().collectAsStateWithLifecycle()
+                        val uriHandler = LocalUriHandler.current
+                        // Recipes are fetched, not listened to: fetch again when returning to the screen (or to the app),
+                        // so changes made on other screens or by other members show up.
+                        LifecycleStartEffect(viewModel) {
+                            viewModel.onScreenVisible()
+                            onStopOrDispose {}
+                        }
+                        RecipesScreen(
+                            state = state,
+                            callbacks = remember {
+                                RecipesScreenCallbacks(
+                                    onSettingsClick = {
+                                        performHapticFeedback(hapticFeedback)
+                                        backStack.add(Route.Settings)
+                                    },
+                                    onTabClick = { tab ->
+                                        performHapticFeedback(hapticFeedback)
+                                        backStack.switchTab(tab)
+                                    },
+                                    onCreateHouseholdClick = {
+                                        performHapticFeedback(hapticFeedback)
+                                        backStack.add(Route.CreateHousehold())
+                                    },
+                                    onRefresh = {
+                                        performHapticFeedback(hapticFeedback)
+                                        viewModel.onRefresh()
+                                    },
+                                    onRetryClick = {
+                                        performHapticFeedback(hapticFeedback)
+                                        viewModel.onRetry()
+                                    },
+                                    onLinkClick = { link ->
+                                        performHapticFeedback(hapticFeedback)
+                                        // Android throws when no app can open the link (wrapping ActivityNotFoundException);
+                                        // iOS ignores a link it cannot open.
+                                        try {
+                                            uriHandler.openUri(link)
+                                        } catch (error: IllegalArgumentException) {
+                                            viewModel.onLinkOpenFailed(error)
+                                        }
+                                    },
+                                    onErrorShown = viewModel::onErrorShown,
+                                )
+                            },
+                        )
+                    }
                 },
         )
     }
@@ -615,10 +668,16 @@ private fun NavBackStack<NavKey>.popIfTop(route: Route) {
     }
 }
 
-// Loyalty cards sit on top of the shopping list instead of replacing it, so system back on that tab returns to the start tab.
+// The other tabs sit on top of the shopping list instead of replacing it, so system back on them returns to the start tab.
+// Switching between two of them replaces the top one, so the stack never grows beyond one tab above the shopping list.
 private fun NavBackStack<NavKey>.switchTab(tab: MainTab) {
+    if (lastOrNull() in tabRoutesAboveShoppingList && size > 1) removeLastOrNull()
+    if (lastOrNull() != Route.ShoppingList) return
     when (tab) {
-        MainTab.ShoppingList -> popIfTop(Route.LoyaltyCards)
-        MainTab.LoyaltyCards -> if (lastOrNull() == Route.ShoppingList) add(Route.LoyaltyCards)
+        MainTab.ShoppingList -> Unit
+        MainTab.LoyaltyCards -> add(Route.LoyaltyCards)
+        MainTab.Recipes -> add(Route.Recipes)
     }
 }
+
+private val tabRoutesAboveShoppingList: Set<NavKey> = setOf(Route.LoyaltyCards, Route.Recipes)

@@ -49,6 +49,9 @@ sealed interface Route : NavKey {
     data class AddLoyaltyCard(
         val cardId: Long? = null,
     ) : Route
+
+    @Serializable
+    data object Recipes : Route
 }
 
 // Every new Route must be registered here so the back stack can be saved/restored on all platforms.
@@ -65,5 +68,6 @@ val routeSerializersModule =
             subclass(Route.LoyaltyCards::class)
             subclass(Route.LoyaltyCardDetails::class)
             subclass(Route.AddLoyaltyCard::class)
+            subclass(Route.Recipes::class)
         }
     }
