@@ -196,4 +196,11 @@
     <string name="recipes_create_household">Create household</string>
     <string name="recipes_has_link">Has a link</string>
     <string name="recipes_link_open_error">Couldn't open the link</string>
+    <string name="recipe_details_title">Recipe</string>
+    <string name="recipe_details_link_section">Link</string>
+    <string name="recipe_details_note_section">Note</string>
+    <string name="recipe_details_not_found_title">Recipe not found</string>
+    <string name="recipe_details_not_found_description">This recipe no longer exists. Another household member may have deleted it.</string>
+    <string name="recipe_details_back_to_recipes">Back to recipes</string>
+    <string name="recipe_details_loading_error_description">We couldn't load this recipe. Check your connection and try again.</string>
 </resources>

@@ -125,7 +125,14 @@ internal class RecipesViewModelImpl(
     ): Body =
         try {
             val recipes = getRecipes(householdId)
-            if (recipes.isEmpty()) Body.Empty else Body.Content(recipes = recipes.map { it.toPresentable() })
+            if (recipes.isEmpty()) {
+                Body.Empty
+            } else {
+                Body.Content(
+                    householdId = householdId,
+                    recipes = recipes.map { it.toPresentable() },
+                )
+            }
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (error: Exception) {

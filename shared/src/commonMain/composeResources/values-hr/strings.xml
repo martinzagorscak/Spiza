@@ -196,4 +196,11 @@
     <string name="recipes_create_household">Stvori kućanstvo</string>
     <string name="recipes_has_link">Ima poveznicu</string>
     <string name="recipes_link_open_error">Link se ne može otvoriti</string>
+    <string name="recipe_details_title">Recept</string>
+    <string name="recipe_details_link_section">Poveznica</string>
+    <string name="recipe_details_note_section">Bilješka</string>
+    <string name="recipe_details_not_found_title">Recept nije pronađen</string>
+    <string name="recipe_details_not_found_description">Ovaj recept više ne postoji. Možda ga je obrisao drugi član kućanstva.</string>
+    <string name="recipe_details_back_to_recipes">Natrag na recepte</string>
+    <string name="recipe_details_loading_error_description">Nismo uspjeli učitati recept. Provjeri vezu i pokušaj ponovno.</string>
 </resources>

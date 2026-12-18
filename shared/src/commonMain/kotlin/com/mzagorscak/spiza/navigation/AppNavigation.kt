@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -61,6 +62,9 @@ import com.mzagorscak.spiza.ui.screens.onboarding.OnboardingViewModel
 import com.mzagorscak.spiza.ui.screens.recipes.RecipesScreen
 import com.mzagorscak.spiza.ui.screens.recipes.RecipesScreenCallbacks
 import com.mzagorscak.spiza.ui.screens.recipes.RecipesViewModel
+import com.mzagorscak.spiza.ui.screens.recipes.details.RecipeDetailsScreen
+import com.mzagorscak.spiza.ui.screens.recipes.details.RecipeDetailsScreenCallbacks
+import com.mzagorscak.spiza.ui.screens.recipes.details.RecipeDetailsViewModel
 import com.mzagorscak.spiza.ui.screens.settings.SettingsScreen
 import com.mzagorscak.spiza.ui.screens.settings.SettingsScreenCallbacks
 import com.mzagorscak.spiza.ui.screens.settings.SettingsViewModel
@@ -629,15 +633,46 @@ private fun AppNavDisplay(
                                         performHapticFeedback(hapticFeedback)
                                         viewModel.onRetry()
                                     },
+                                    onRecipeClick = { householdId, recipeId ->
+                                        performHapticFeedback(hapticFeedback)
+                                        backStack.add(Route.RecipeDetails(householdId = householdId, recipeId = recipeId))
+                                    },
                                     onLinkClick = { link ->
                                         performHapticFeedback(hapticFeedback)
-                                        // Android throws when no app can open the link (wrapping ActivityNotFoundException);
-                                        // iOS ignores a link it cannot open.
-                                        try {
-                                            uriHandler.openUri(link)
-                                        } catch (error: IllegalArgumentException) {
-                                            viewModel.onLinkOpenFailed(error)
-                                        }
+                                        uriHandler.openLink(link = link, onFailure = viewModel::onLinkOpenFailed)
+                                    },
+                                    onErrorShown = viewModel::onErrorShown,
+                                )
+                            },
+                        )
+                    }
+                    entry<Route.RecipeDetails> { key ->
+                        val viewModel = koinViewModel<RecipeDetailsViewModel>(
+                            parameters = { parametersOf(key.householdId, key.recipeId) },
+                        )
+                        val state by viewModel.state().collectAsStateWithLifecycle()
+                        val uriHandler = LocalUriHandler.current
+                        // The recipe is fetched, not listened to: fetch again when returning to the screen (or to the app),
+                        // so changes made on other screens or by other members show up.
+                        LifecycleStartEffect(viewModel) {
+                            viewModel.onScreenVisible()
+                            onStopOrDispose {}
+                        }
+                        RecipeDetailsScreen(
+                            state = state,
+                            callbacks = remember(key) {
+                                RecipeDetailsScreenCallbacks(
+                                    onBackClick = {
+                                        performHapticFeedback(hapticFeedback)
+                                        backStack.popIfTop(key)
+                                    },
+                                    onRetryClick = {
+                                        performHapticFeedback(hapticFeedback)
+                                        viewModel.onRetry()
+                                    },
+                                    onLinkClick = { link ->
+                                        performHapticFeedback(hapticFeedback)
+                                        uriHandler.openLink(link = link, onFailure = viewModel::onLinkOpenFailed)
                                     },
                                     onErrorShown = viewModel::onErrorShown,
                                 )
@@ -654,6 +689,18 @@ private val tabTransition =
     NavDisplay.transitionSpec { fadeIn() togetherWith fadeOut() } +
         NavDisplay.popTransitionSpec { fadeIn() togetherWith fadeOut() } +
         NavDisplay.predictivePopTransitionSpec { fadeIn() togetherWith fadeOut() }
+
+// Android throws when no app can open the link (wrapping ActivityNotFoundException); iOS ignores a link it cannot open.
+private fun UriHandler.openLink(
+    link: String,
+    onFailure: (Throwable) -> Unit,
+) {
+    try {
+        openUri(link)
+    } catch (error: IllegalArgumentException) {
+        onFailure(error)
+    }
+}
 
 private fun NavBackStack<NavKey>.resetRootTo(route: Route) {
     if (firstOrNull() != route) {

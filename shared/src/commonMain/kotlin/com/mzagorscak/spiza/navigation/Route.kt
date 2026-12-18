@@ -52,6 +52,13 @@ sealed interface Route : NavKey {
 
     @Serializable
     data object Recipes : Route
+
+    /** [householdId] is the household the recipe was opened from, so a later household switch does not change the screen. */
+    @Serializable
+    data class RecipeDetails(
+        val householdId: String,
+        val recipeId: String,
+    ) : Route
 }
 
 // Every new Route must be registered here so the back stack can be saved/restored on all platforms.
@@ -69,5 +76,6 @@ val routeSerializersModule =
             subclass(Route.LoyaltyCardDetails::class)
             subclass(Route.AddLoyaltyCard::class)
             subclass(Route.Recipes::class)
+            subclass(Route.RecipeDetails::class)
         }
     }

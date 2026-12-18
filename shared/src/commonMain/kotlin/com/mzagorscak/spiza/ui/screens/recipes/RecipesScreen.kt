@@ -1,5 +1,6 @@
 package com.mzagorscak.spiza.ui.screens.recipes
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -177,6 +178,7 @@ fun RecipesScreen(
                             ) { recipe ->
                                 RecipeRow(
                                     recipe = recipe,
+                                    onClick = { callbacks.onRecipeClick(body.householdId, recipe.id) },
                                     onLinkClick = callbacks.onLinkClick,
                                 )
                             }
@@ -191,10 +193,15 @@ fun RecipesScreen(
 @Composable
 private fun RecipeRow(
     recipe: PresentableRecipe,
+    onClick: () -> Unit,
     onLinkClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+    ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(horizontal = padding400, vertical = padding300),
@@ -246,6 +253,7 @@ data class RecipesScreenCallbacks(
     val onCreateHouseholdClick: () -> Unit,
     val onRefresh: () -> Unit,
     val onRetryClick: () -> Unit,
+    val onRecipeClick: (householdId: String, recipeId: String) -> Unit,
     val onLinkClick: (String) -> Unit,
     val onErrorShown: () -> Unit,
 )
@@ -262,6 +270,12 @@ private val PreviewRecipes =
         ),
     )
 
+private val PreviewContentState =
+    RecipesState(
+        householdName = "My Household",
+        body = RecipesState.Body.Content(householdId = "household", recipes = PreviewRecipes),
+    )
+
 private val PreviewCallbacks =
     RecipesScreenCallbacks(
         onSettingsClick = {},
@@ -269,6 +283,7 @@ private val PreviewCallbacks =
         onCreateHouseholdClick = {},
         onRefresh = {},
         onRetryClick = {},
+        onRecipeClick = { _, _ -> },
         onLinkClick = {},
         onErrorShown = {},
     )
@@ -278,7 +293,7 @@ private val PreviewCallbacks =
 private fun RecipesScreenPreviewLightMode() {
     TheAppTheme {
         RecipesScreen(
-            state = RecipesState(householdName = "My Household", body = RecipesState.Body.Content(recipes = PreviewRecipes)),
+            state = PreviewContentState,
             callbacks = PreviewCallbacks,
         )
     }
@@ -289,7 +304,7 @@ private fun RecipesScreenPreviewLightMode() {
 private fun RecipesScreenPreviewDarkMode() {
     TheAppTheme(darkTheme = true) {
         RecipesScreen(
-            state = RecipesState(householdName = "My Household", body = RecipesState.Body.Content(recipes = PreviewRecipes)),
+            state = PreviewContentState,
             callbacks = PreviewCallbacks,
         )
     }

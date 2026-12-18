@@ -25,7 +25,9 @@ data class RecipesState(
 
         data object Empty : Body
 
+        /** [householdId] is the household [recipes] were fetched from, so a recipe opens in the household it is listed in. */
         data class Content(
+            val householdId: String,
             val recipes: List<PresentableRecipe>,
         ) : Body
     }

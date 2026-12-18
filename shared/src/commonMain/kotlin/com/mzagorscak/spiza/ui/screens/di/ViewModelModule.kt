@@ -21,6 +21,8 @@ import com.mzagorscak.spiza.ui.screens.onboarding.OnboardingViewModel
 import com.mzagorscak.spiza.ui.screens.onboarding.OnboardingViewModelImpl
 import com.mzagorscak.spiza.ui.screens.recipes.RecipesViewModel
 import com.mzagorscak.spiza.ui.screens.recipes.RecipesViewModelImpl
+import com.mzagorscak.spiza.ui.screens.recipes.details.RecipeDetailsViewModel
+import com.mzagorscak.spiza.ui.screens.recipes.details.RecipeDetailsViewModelImpl
 import com.mzagorscak.spiza.ui.screens.settings.SettingsViewModel
 import com.mzagorscak.spiza.ui.screens.settings.SettingsViewModelImpl
 import com.mzagorscak.spiza.ui.screens.shoppingList.ShoppingListViewModel
@@ -169,6 +171,14 @@ val viewModelModule = module {
         RecipesViewModelImpl(
             observeHouseholdSelection = get(),
             getRecipes = get(),
+            crashLogger = get(),
+        )
+    }
+    viewModel<RecipeDetailsViewModel> { (householdId: String, recipeId: String) ->
+        RecipeDetailsViewModelImpl(
+            householdId = householdId,
+            recipeId = recipeId,
+            getRecipe = get(),
             crashLogger = get(),
         )
     }
