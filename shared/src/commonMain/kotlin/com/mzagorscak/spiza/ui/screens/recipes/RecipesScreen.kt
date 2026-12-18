@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import com.mzagorscak.spiza.ui.components.FallbackState
+import com.mzagorscak.spiza.ui.components.FloatingActionButton
 import com.mzagorscak.spiza.ui.components.IconButton
 import com.mzagorscak.spiza.ui.components.IconButtonAppearance
 import com.mzagorscak.spiza.ui.components.IconButtonSize
@@ -50,6 +51,8 @@ import org.jetbrains.compose.resources.stringResource
 import spiza.shared.generated.resources.Res
 import spiza.shared.generated.resources.error_generic
 import spiza.shared.generated.resources.ic_link
+import spiza.shared.generated.resources.ic_plus
+import spiza.shared.generated.resources.recipes_add_recipe
 import spiza.shared.generated.resources.recipes_create_household
 import spiza.shared.generated.resources.recipes_empty_description
 import spiza.shared.generated.resources.recipes_empty_title
@@ -103,6 +106,20 @@ fun RecipesScreen(
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        floatingActionButton = {
+            val householdId = when (val body = state.body) {
+                is RecipesState.Body.Content -> body.householdId
+                is RecipesState.Body.Empty -> body.householdId
+                else -> null
+            }
+            householdId?.let {
+                FloatingActionButton(
+                    icon = Res.drawable.ic_plus,
+                    onClick = { callbacks.onAddRecipeClick(it) },
+                    contentDescription = stringResource(Res.string.recipes_add_recipe),
+                )
+            }
+        },
         modifier = modifier.fillMaxSize(),
     ) { paddingValues ->
         Box(
@@ -143,7 +160,7 @@ fun RecipesScreen(
                     )
                 }
 
-                RecipesState.Body.Empty -> {
+                is RecipesState.Body.Empty -> {
                     PullToRefreshBox(
                         isRefreshing = state.isRefreshing,
                         onRefresh = callbacks.onRefresh,
@@ -160,6 +177,10 @@ fun RecipesScreen(
                             FallbackState(
                                 title = stringResource(Res.string.recipes_empty_title),
                                 description = stringResource(Res.string.recipes_empty_description),
+                                cta = CTA(
+                                    label = stringResource(Res.string.recipes_add_recipe),
+                                    onClick = { callbacks.onAddRecipeClick(body.householdId) },
+                                ),
                             )
                         }
                     }
@@ -254,6 +275,7 @@ data class RecipesScreenCallbacks(
     val onRefresh: () -> Unit,
     val onRetryClick: () -> Unit,
     val onRecipeClick: (householdId: String, recipeId: String) -> Unit,
+    val onAddRecipeClick: (householdId: String) -> Unit,
     val onLinkClick: (String) -> Unit,
     val onErrorShown: () -> Unit,
 )
@@ -284,6 +306,7 @@ private val PreviewCallbacks =
         onRefresh = {},
         onRetryClick = {},
         onRecipeClick = { _, _ -> },
+        onAddRecipeClick = {},
         onLinkClick = {},
         onErrorShown = {},
     )
@@ -315,7 +338,7 @@ private fun RecipesScreenPreviewDarkMode() {
 private fun RecipesScreenEmptyPreview() {
     TheAppTheme {
         RecipesScreen(
-            state = RecipesState(householdName = "My Household", body = RecipesState.Body.Empty),
+            state = RecipesState(householdName = "My Household", body = RecipesState.Body.Empty(householdId = "household")),
             callbacks = PreviewCallbacks,
         )
     }

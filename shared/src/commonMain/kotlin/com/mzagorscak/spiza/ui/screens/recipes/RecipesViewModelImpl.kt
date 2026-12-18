@@ -126,7 +126,7 @@ internal class RecipesViewModelImpl(
         try {
             val recipes = getRecipes(householdId)
             if (recipes.isEmpty()) {
-                Body.Empty
+                Body.Empty(householdId = householdId)
             } else {
                 Body.Content(
                     householdId = householdId,
@@ -139,7 +139,7 @@ internal class RecipesViewModelImpl(
             // Being removed from the household denies the fetch, which is expected like for a listener.
             crashLogger.recordError(context = "Fetching recipes failed", error = error, expected = ExpectedErrors.streams)
             when (shown) {
-                is Body.Content, Body.Empty -> {
+                is Body.Content, is Body.Empty -> {
                     if (isUserRequested) state.update { it.copy(snackbar = RecipesState.Snackbar.RefreshFailed) }
                     shown
                 }

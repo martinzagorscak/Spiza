@@ -66,6 +66,8 @@ import com.mzagorscak.spiza.domain.usecase.GetLoyaltyCardShortcutLimitUseCase
 import com.mzagorscak.spiza.domain.usecase.GetLoyaltyCardShortcutLimitUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.GetOnboardingCompletedUseCase
 import com.mzagorscak.spiza.domain.usecase.GetOnboardingCompletedUseCaseImpl
+import com.mzagorscak.spiza.domain.usecase.GetRecipeLimitsUseCase
+import com.mzagorscak.spiza.domain.usecase.GetRecipeLimitsUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.GetRecipeUseCase
 import com.mzagorscak.spiza.domain.usecase.GetRecipeUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.GetRecipesUseCase
@@ -235,6 +237,7 @@ val domainModule =
         // Recipe Use Cases
         single<GetRecipesUseCase> { GetRecipesUseCaseImpl(repository = get()) }
         single<GetRecipeUseCase> { GetRecipeUseCaseImpl(repository = get()) }
+        single<GetRecipeLimitsUseCase> { GetRecipeLimitsUseCaseImpl(constraintsManager = get()) }
         single<ValidateRecipeUseCase> { ValidateRecipeUseCaseImpl(constraintsManager = get()) }
         single<AddRecipeUseCase> { AddRecipeUseCaseImpl(repository = get(), validateRecipe = get()) }
         single<UpdateRecipeUseCase> { UpdateRecipeUseCaseImpl(repository = get(), validateRecipe = get()) }

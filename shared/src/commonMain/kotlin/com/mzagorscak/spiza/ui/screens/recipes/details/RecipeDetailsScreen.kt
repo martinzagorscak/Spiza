@@ -23,6 +23,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import com.mzagorscak.spiza.ui.components.FallbackState
@@ -43,8 +45,10 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import spiza.shared.generated.resources.Res
 import spiza.shared.generated.resources.ic_back
+import spiza.shared.generated.resources.ic_edit
 import spiza.shared.generated.resources.ic_link
 import spiza.shared.generated.resources.recipe_details_back_to_recipes
+import spiza.shared.generated.resources.recipe_details_edit
 import spiza.shared.generated.resources.recipe_details_link_section
 import spiza.shared.generated.resources.recipe_details_loading_error_description
 import spiza.shared.generated.resources.recipe_details_not_found_description
@@ -94,6 +98,23 @@ fun RecipeDetailsScreen(
                             tintColor = MaterialTheme.colorScheme.onPrimary,
                         ),
                     )
+                },
+                trailingContent = if (state.body is RecipeDetailsState.Body.Content) {
+                    {
+                        val editDescription = stringResource(Res.string.recipe_details_edit)
+                        IconButton(
+                            resource = Res.drawable.ic_edit,
+                            onClick = callbacks.onEditClick,
+                            appearance = IconButtonAppearance(
+                                variant = IconButtonVariant.IconBased,
+                                size = IconButtonSize.Medium,
+                                tintColor = MaterialTheme.colorScheme.onPrimary,
+                            ),
+                            modifier = Modifier.semantics { contentDescription = editDescription },
+                        )
+                    }
+                } else {
+                    null
                 },
             )
         },
@@ -229,6 +250,7 @@ private fun DetailsSection(
 
 data class RecipeDetailsScreenCallbacks(
     val onBackClick: () -> Unit,
+    val onEditClick: () -> Unit,
     val onRetryClick: () -> Unit,
     val onLinkClick: (String) -> Unit,
     val onErrorShown: () -> Unit,
@@ -251,6 +273,7 @@ private val PreviewState =
 private val PreviewCallbacks =
     RecipeDetailsScreenCallbacks(
         onBackClick = {},
+        onEditClick = {},
         onRetryClick = {},
         onLinkClick = {},
         onErrorShown = {},

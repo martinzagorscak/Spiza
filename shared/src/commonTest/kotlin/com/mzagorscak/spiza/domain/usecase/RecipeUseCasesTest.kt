@@ -7,6 +7,7 @@ import assertk.assertions.isEqualTo
 import com.mzagorscak.spiza.domain.constraints.ConstraintsManagerImpl
 import com.mzagorscak.spiza.domain.model.AddRecipeResult
 import com.mzagorscak.spiza.domain.model.RecipeDraft
+import com.mzagorscak.spiza.domain.model.RecipeLimits
 import com.mzagorscak.spiza.domain.model.RecipeValidationError
 import com.mzagorscak.spiza.domain.model.RecipeValidationResult
 import com.mzagorscak.spiza.domain.model.SaveRecipeResult
@@ -49,6 +50,23 @@ class RecipeUseCasesTest {
 
             assertThat(getRecipes("household-1").map { it.name }).containsExactly("Burek", "čorba", "Sarma")
         }
+
+    @Test
+    fun getRecipeLimits_returnsEachFieldsOwnLimit() {
+        val getRecipeLimits =
+            GetRecipeLimitsUseCaseImpl(
+                constraintsManager =
+                    FakeConstraintsManager(
+                        maxRecipeNameLength = NAME_LIMIT,
+                        maxRecipeLinkLength = LINK_LIMIT,
+                        maxRecipeNoteLength = NOTE_LIMIT,
+                    ),
+            )
+
+        assertThat(getRecipeLimits()).isEqualTo(
+            RecipeLimits(maxNameLength = NAME_LIMIT, maxLinkLength = LINK_LIMIT, maxNoteLength = NOTE_LIMIT),
+        )
+    }
 
     @Test
     fun validateRecipe_acceptsEachFieldAtItsOwnLimit() {

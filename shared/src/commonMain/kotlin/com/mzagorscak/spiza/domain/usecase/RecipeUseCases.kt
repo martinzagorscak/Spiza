@@ -3,6 +3,7 @@ package com.mzagorscak.spiza.domain.usecase
 import com.mzagorscak.spiza.domain.constraints.ConstraintsManager
 import com.mzagorscak.spiza.domain.model.AddRecipeResult
 import com.mzagorscak.spiza.domain.model.Recipe
+import com.mzagorscak.spiza.domain.model.RecipeLimits
 import com.mzagorscak.spiza.domain.model.RecipeOrdering
 import com.mzagorscak.spiza.domain.model.RecipeValidation
 import com.mzagorscak.spiza.domain.model.RecipeValidationResult
@@ -36,6 +37,21 @@ class GetRecipeUseCaseImpl(
         householdId: String,
         recipeId: String,
     ): Recipe? = repository.getRecipe(householdId = householdId, recipeId = recipeId)
+}
+
+interface GetRecipeLimitsUseCase {
+    operator fun invoke(): RecipeLimits
+}
+
+class GetRecipeLimitsUseCaseImpl(
+    private val constraintsManager: ConstraintsManager,
+) : GetRecipeLimitsUseCase {
+    override operator fun invoke(): RecipeLimits =
+        RecipeLimits(
+            maxNameLength = constraintsManager.maxRecipeNameLength,
+            maxLinkLength = constraintsManager.maxRecipeLinkLength,
+            maxNoteLength = constraintsManager.maxRecipeNoteLength,
+        )
 }
 
 /** Validates raw editor input (also live, while typing); [link] and [note] may be blank. */

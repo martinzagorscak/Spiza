@@ -15,6 +15,13 @@ data class RecipeDraft(
     val note: String?,
 )
 
+/** Maximum lengths of the editor fields, e.g. for character counters; [RecipeValidation] enforces the same values. */
+data class RecipeLimits(
+    val maxNameLength: Int,
+    val maxLinkLength: Int,
+    val maxNoteLength: Int,
+)
+
 enum class RecipeValidationError {
     NameBlank,
     NameTooLong,

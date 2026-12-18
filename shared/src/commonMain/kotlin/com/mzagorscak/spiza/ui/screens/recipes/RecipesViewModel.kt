@@ -23,7 +23,10 @@ data class RecipesState(
 
         data object NoHousehold : Body
 
-        data object Empty : Body
+        /** [householdId] is the household that has no recipes, so a new recipe is added to the household that was shown. */
+        data class Empty(
+            val householdId: String,
+        ) : Body
 
         /** [householdId] is the household [recipes] were fetched from, so a recipe opens in the household it is listed in. */
         data class Content(

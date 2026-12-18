@@ -59,6 +59,13 @@ sealed interface Route : NavKey {
         val householdId: String,
         val recipeId: String,
     ) : Route
+
+    /** Creates a recipe in [householdId], or edits the recipe with [recipeId] when it is set. */
+    @Serializable
+    data class RecipeEditor(
+        val householdId: String,
+        val recipeId: String? = null,
+    ) : Route
 }
 
 // Every new Route must be registered here so the back stack can be saved/restored on all platforms.
@@ -77,5 +84,6 @@ val routeSerializersModule =
             subclass(Route.AddLoyaltyCard::class)
             subclass(Route.Recipes::class)
             subclass(Route.RecipeDetails::class)
+            subclass(Route.RecipeEditor::class)
         }
     }

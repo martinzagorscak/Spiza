@@ -65,6 +65,10 @@ import com.mzagorscak.spiza.ui.screens.recipes.RecipesViewModel
 import com.mzagorscak.spiza.ui.screens.recipes.details.RecipeDetailsScreen
 import com.mzagorscak.spiza.ui.screens.recipes.details.RecipeDetailsScreenCallbacks
 import com.mzagorscak.spiza.ui.screens.recipes.details.RecipeDetailsViewModel
+import com.mzagorscak.spiza.ui.screens.recipes.editor.RecipeEditorScreen
+import com.mzagorscak.spiza.ui.screens.recipes.editor.RecipeEditorScreenCallbacks
+import com.mzagorscak.spiza.ui.screens.recipes.editor.RecipeEditorState
+import com.mzagorscak.spiza.ui.screens.recipes.editor.RecipeEditorViewModel
 import com.mzagorscak.spiza.ui.screens.settings.SettingsScreen
 import com.mzagorscak.spiza.ui.screens.settings.SettingsScreenCallbacks
 import com.mzagorscak.spiza.ui.screens.settings.SettingsViewModel
@@ -637,6 +641,10 @@ private fun AppNavDisplay(
                                         performHapticFeedback(hapticFeedback)
                                         backStack.add(Route.RecipeDetails(householdId = householdId, recipeId = recipeId))
                                     },
+                                    onAddRecipeClick = { householdId ->
+                                        performHapticFeedback(hapticFeedback)
+                                        backStack.add(Route.RecipeEditor(householdId = householdId))
+                                    },
                                     onLinkClick = { link ->
                                         performHapticFeedback(hapticFeedback)
                                         uriHandler.openLink(link = link, onFailure = viewModel::onLinkOpenFailed)
@@ -666,6 +674,10 @@ private fun AppNavDisplay(
                                         performHapticFeedback(hapticFeedback)
                                         backStack.popIfTop(key)
                                     },
+                                    onEditClick = {
+                                        performHapticFeedback(hapticFeedback)
+                                        backStack.add(Route.RecipeEditor(householdId = key.householdId, recipeId = key.recipeId))
+                                    },
                                     onRetryClick = {
                                         performHapticFeedback(hapticFeedback)
                                         viewModel.onRetry()
@@ -675,6 +687,56 @@ private fun AppNavDisplay(
                                         uriHandler.openLink(link = link, onFailure = viewModel::onLinkOpenFailed)
                                     },
                                     onErrorShown = viewModel::onErrorShown,
+                                )
+                            },
+                        )
+                    }
+                    entry<Route.RecipeEditor> { key ->
+                        val viewModel = koinViewModel<RecipeEditorViewModel>(
+                            parameters = { parametersOf(key.householdId, key.recipeId) },
+                        )
+                        val state by viewModel.state().collectAsStateWithLifecycle()
+                        RecipeEditorScreen(
+                            state = state,
+                            callbacks = remember(key) {
+                                RecipeEditorScreenCallbacks(
+                                    onBackClick = {
+                                        performHapticFeedback(hapticFeedback)
+                                        viewModel.onBackClick()
+                                    },
+                                    onNameChange = viewModel::onNameChange,
+                                    onLinkChange = viewModel::onLinkChange,
+                                    onNoteChange = viewModel::onNoteChange,
+                                    onSaveClick = {
+                                        performHapticFeedback(hapticFeedback)
+                                        viewModel.onSaveClick()
+                                    },
+                                    onDeleteClick = {
+                                        performHapticFeedback(hapticFeedback)
+                                        viewModel.onDeleteClick()
+                                    },
+                                    onDeleteConfirm = {
+                                        performHapticFeedback(hapticFeedback)
+                                        viewModel.onDeleteConfirm()
+                                    },
+                                    onDiscardConfirm = {
+                                        performHapticFeedback(hapticFeedback)
+                                        viewModel.onDiscardConfirm()
+                                    },
+                                    onDismissDialog = viewModel::onDismissDialog,
+                                    onRetryClick = {
+                                        performHapticFeedback(hapticFeedback)
+                                        viewModel.onRetry()
+                                    },
+                                    onBackToListClick = {
+                                        performHapticFeedback(hapticFeedback)
+                                        viewModel.onBackToListClick()
+                                    },
+                                    onErrorShown = viewModel::onErrorShown,
+                                    onNavigation = { navigation ->
+                                        viewModel.onNavigationHandled()
+                                        backStack.leaveRecipeEditor(editor = key, navigation = navigation)
+                                    },
                                 )
                             },
                         )
@@ -699,6 +761,23 @@ private fun UriHandler.openLink(
         openUri(link)
     } catch (error: IllegalArgumentException) {
         onFailure(error)
+    }
+}
+
+// Only acts while the editor is on top, so a repeated request cannot pop another screen.
+private fun NavBackStack<NavKey>.leaveRecipeEditor(
+    editor: Route.RecipeEditor,
+    navigation: RecipeEditorState.Navigation,
+) {
+    if (lastOrNull() != editor) return
+    popIfTop(editor)
+    when (navigation) {
+        RecipeEditorState.Navigation.Back -> Unit
+        is RecipeEditorState.Navigation.ToDetails ->
+            add(Route.RecipeDetails(householdId = editor.householdId, recipeId = navigation.recipeId))
+        // The editor of an existing recipe is opened from its details, which would only show "not found" now.
+        RecipeEditorState.Navigation.ToList ->
+            editor.recipeId?.let { popIfTop(Route.RecipeDetails(householdId = editor.householdId, recipeId = it)) }
     }
 }
 

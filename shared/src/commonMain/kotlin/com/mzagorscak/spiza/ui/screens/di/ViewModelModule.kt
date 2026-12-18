@@ -23,6 +23,8 @@ import com.mzagorscak.spiza.ui.screens.recipes.RecipesViewModel
 import com.mzagorscak.spiza.ui.screens.recipes.RecipesViewModelImpl
 import com.mzagorscak.spiza.ui.screens.recipes.details.RecipeDetailsViewModel
 import com.mzagorscak.spiza.ui.screens.recipes.details.RecipeDetailsViewModelImpl
+import com.mzagorscak.spiza.ui.screens.recipes.editor.RecipeEditorViewModel
+import com.mzagorscak.spiza.ui.screens.recipes.editor.RecipeEditorViewModelImpl
 import com.mzagorscak.spiza.ui.screens.settings.SettingsViewModel
 import com.mzagorscak.spiza.ui.screens.settings.SettingsViewModelImpl
 import com.mzagorscak.spiza.ui.screens.shoppingList.ShoppingListViewModel
@@ -179,6 +181,19 @@ val viewModelModule = module {
             householdId = householdId,
             recipeId = recipeId,
             getRecipe = get(),
+            crashLogger = get(),
+        )
+    }
+    viewModel<RecipeEditorViewModel> { (householdId: String, recipeId: String?) ->
+        RecipeEditorViewModelImpl(
+            householdId = householdId,
+            recipeId = recipeId,
+            getRecipeLimits = get(),
+            getRecipe = get(),
+            validateRecipe = get(),
+            addRecipe = get(),
+            updateRecipe = get(),
+            deleteRecipe = get(),
             crashLogger = get(),
         )
     }
