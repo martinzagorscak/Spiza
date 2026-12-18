@@ -30,23 +30,17 @@ class IosRecipeDataSource(
                 ?: null.also { crashLogger.logWarning(message = "Skipped malformed recipe document ${document.id}") }
         }
 
+    override fun newRecipeId(householdId: String): String = bridge.newRecipeId(householdId)
+
     override suspend fun addRecipe(
         householdId: String,
+        recipeId: String,
         name: String,
         link: String,
         note: String,
-    ): String =
-        suspendCancellableCoroutine { continuation ->
-            bridge.addRecipe(householdId, name, link, note) { recipeId, error ->
-                if (error == null) {
-                    continuation.resume(recipeId)
-                } else {
-                    continuation.resumeWithException(
-                        error.toDataException().withOperation("set households/$householdId/recipes/$recipeId"),
-                    )
-                }
-            }
-        }
+    ) = write(operation = "set households/$householdId/recipes/$recipeId") {
+        bridge.addRecipe(householdId, recipeId, name, link, note, it)
+    }
 
     override suspend fun updateRecipe(
         householdId: String,

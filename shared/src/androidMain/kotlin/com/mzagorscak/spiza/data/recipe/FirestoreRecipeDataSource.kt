@@ -29,15 +29,18 @@ class FirestoreRecipeDataSource(
                     ?: null.also { crashLogger.logWarning(message = "Skipped malformed recipe document ${document.id}") }
             }
 
+    override fun newRecipeId(householdId: String): String = recipes(householdId).document().id
+
     override suspend fun addRecipe(
         householdId: String,
+        recipeId: String,
         name: String,
         link: String,
         note: String,
-    ): String {
-        val document = recipes(householdId).document()
-        dataCall("set households/$householdId/recipes/${document.id}") {
-            document
+    ) {
+        dataCall("set households/$householdId/recipes/$recipeId") {
+            recipes(householdId)
+                .document(recipeId)
                 .set(
                     mapOf(
                         RecipeFields.NAME to name,
@@ -46,7 +49,6 @@ class FirestoreRecipeDataSource(
                     ),
                 ).await()
         }
-        return document.id
     }
 
     override suspend fun updateRecipe(

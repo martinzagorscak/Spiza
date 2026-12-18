@@ -10,13 +10,20 @@ interface RecipeDataSource {
     /** Unordered: sorting is a domain concern. */
     suspend fun getRecipes(householdId: String): List<RecipeDto>
 
-    /** Returns the id of the new recipe. An empty [link] / [note] means "none". */
+    /**
+     * A random id for a new recipe, generated locally without I/O, so the caller knows the id before the write
+     * completes (offline it completes only once the device is back online).
+     */
+    fun newRecipeId(householdId: String): String
+
+    /** Creates the recipe [recipeId] from [newRecipeId]. An empty [link] / [note] means "none". */
     suspend fun addRecipe(
         householdId: String,
+        recipeId: String,
         name: String,
         link: String,
         note: String,
-    ): String
+    )
 
     suspend fun updateRecipe(
         householdId: String,

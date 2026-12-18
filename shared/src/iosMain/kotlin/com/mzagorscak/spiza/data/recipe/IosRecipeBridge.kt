@@ -10,13 +10,16 @@ interface IosRecipeBridge {
         onComplete: (recipes: List<IosRecipeDocument>, error: BridgeError?) -> Unit,
     )
 
-    /** The bridge generates the document id before writing, so [onComplete] always gets it, also together with an error. */
+    /** Synchronous: Firestore generates the auto-id locally without I/O. */
+    fun newRecipeId(householdId: String): String
+
     fun addRecipe(
         householdId: String,
+        recipeId: String,
         name: String,
         link: String,
         note: String,
-        onComplete: (recipeId: String, error: BridgeError?) -> Unit,
+        onComplete: (error: BridgeError?) -> Unit,
     )
 
     fun updateRecipe(

@@ -15,8 +15,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
 
-// Firestore completes writes only once the server acknowledged them, which never happens while offline.
-private const val UPDATE_TIMEOUT_MS = 10_000L
+// Firestore completes writes only once the server acknowledged them, which never happens while offline. Offline the
+// write is already applied locally and synced later, so a timeout is not a failure.
+private const val WRITE_TIMEOUT_MS = 10_000L
 
 internal class RecipeRepositoryImpl(
     private val dataSource: RecipeDataSource,
@@ -61,14 +62,19 @@ internal class RecipeRepositoryImpl(
             return AddRecipeResult.LimitReached(limit = constraintsManager.maxRecipesPerHousehold)
         }
 
-        // No timeout, like adding an item: the data source returns the id only once the write completed, so a timeout
-        // would lose it.
-        val recipeId =
+        // The id is generated before the write, so it is known even when the write times out offline.
+        val recipeId = dataSource.newRecipeId(householdId)
+        withTimeoutOrNull(WRITE_TIMEOUT_MS.milliseconds) {
             dataSource.addRecipe(
                 householdId = householdId,
+                recipeId = recipeId,
                 name = draft.name,
                 link = draft.link.orEmpty(),
                 note = draft.note.orEmpty(),
+            )
+        }
+            ?: crashLogger.logWarning(
+                message = "Adding recipe $recipeId of household $householdId timed out, it will sync when online",
             )
         return AddRecipeResult.Added(recipeId = recipeId)
     }
@@ -84,9 +90,8 @@ internal class RecipeRepositoryImpl(
                 .let { return UpdateRecipeResult.NotFound }
 
         try {
-            // Like household updates: offline Firestore already applied the update locally and syncs it later,
-            // so a timeout is not a failure.
-            withTimeoutOrNull(UPDATE_TIMEOUT_MS.milliseconds) {
+            // Like household updates, see WRITE_TIMEOUT_MS.
+            withTimeoutOrNull(WRITE_TIMEOUT_MS.milliseconds) {
                 dataSource.updateRecipe(
                     householdId = householdId,
                     recipeId = recipeId,

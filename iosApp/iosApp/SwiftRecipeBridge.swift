@@ -22,22 +22,27 @@ final class SwiftRecipeBridge: NSObject, IosRecipeBridge {
         }
     }
 
-    // The id is generated before the write, so it is reported with an error too (Kotlin tags the failed operation with it).
+    // Firestore generates the auto-id locally without I/O, so the id is known before the (possibly offline) write.
+    // Kotlin's newRecipeId is exported as doNewRecipeId: Objective-C reserves the "new" prefix for ownership semantics.
+    func doNewRecipeId(householdId: String) -> String {
+        recipes(householdId).document().documentID
+    }
+
     func addRecipe(
         householdId: String,
+        recipeId: String,
         name: String,
         link: String,
         note: String,
-        onComplete: @escaping (String, BridgeError?) -> Void
+        onComplete: @escaping (BridgeError?) -> Void
     ) {
         let fields = RecipeFields.shared
-        let document = recipes(householdId).document()
-        document.setData([
+        recipes(householdId).document(recipeId).setData([
             fields.NAME: name,
             fields.LINK: link,
             fields.NOTE: note,
         ]) { error in
-            onComplete(document.documentID, error?.toBridgeError())
+            onComplete(error?.toBridgeError())
         }
     }
 
