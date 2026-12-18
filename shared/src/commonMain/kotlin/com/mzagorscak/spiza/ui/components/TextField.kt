@@ -2,6 +2,7 @@ package com.mzagorscak.spiza.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
@@ -42,6 +43,12 @@ data class TextFieldAppearance(
     val isOptional: Boolean = false,
     val label: String? = null,
     val placeholder: String? = null,
+    /** Below the field at the start, e.g. a hint or an error message; [supportingText] stays at the end (e.g. a counter). */
+    val helperText: String? = null,
+    /** Ignored when [singleLine]. */
+    val minLines: Int = SINGLE_LINE_COUNT,
+    /** Ignored when [singleLine]. */
+    val maxLines: Int = MAX_LINE_COUNT,
     val supportingText: String? = null,
     val leadingIcon: @Composable (() -> Unit)? = null,
     val trailingIcon: @Composable (() -> Unit)? = null,
@@ -109,23 +116,15 @@ fun TextField(
                         )
                     }
                 },
-                supportingText = appearance.supportingText?.let { supportingText ->
-                    @Composable {
-                        Text(
-                            text = supportingText,
-                            style = MaterialTheme.typography.bodyMedium,
-                            textAlign = TextAlign.End,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                },
+                supportingText = appearance.supportingContent(),
                 readOnly = appearance.readOnly,
                 leadingIcon = appearance.leadingIcon,
                 trailingIcon = appearance.trailingIcon,
                 keyboardOptions = keyboardOptions,
                 keyboardActions = onKeyboardAction,
                 singleLine = appearance.singleLine,
-                maxLines = if (appearance.singleLine) SINGLE_LINE_COUNT else MAX_LINE_COUNT,
+                minLines = if (appearance.singleLine) SINGLE_LINE_COUNT else appearance.minLines,
+                maxLines = if (appearance.singleLine) SINGLE_LINE_COUNT else appearance.maxLines,
                 modifier = modifier,
             )
         }
@@ -161,25 +160,40 @@ fun TextField(
                         )
                     }
                 },
-                supportingText = appearance.supportingText?.let { supportingText ->
-                    @Composable {
-                        Text(
-                            text = supportingText,
-                            style = MaterialTheme.typography.bodyMedium,
-                            textAlign = TextAlign.End,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                },
+                supportingText = appearance.supportingContent(),
                 readOnly = appearance.readOnly,
                 leadingIcon = appearance.leadingIcon,
                 trailingIcon = appearance.trailingIcon,
                 keyboardOptions = keyboardOptions,
                 keyboardActions = onKeyboardAction,
                 singleLine = appearance.singleLine,
-                maxLines = if (appearance.singleLine) SINGLE_LINE_COUNT else MAX_LINE_COUNT,
+                minLines = if (appearance.singleLine) SINGLE_LINE_COUNT else appearance.minLines,
+                maxLines = if (appearance.singleLine) SINGLE_LINE_COUNT else appearance.maxLines,
                 modifier = modifier,
             )
+        }
+    }
+}
+
+private fun TextFieldAppearance.supportingContent(): (@Composable () -> Unit)? {
+    if (helperText == null && supportingText == null) return null
+    return {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(padding200),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = helperText.orEmpty(),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+            supportingText?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.End,
+                )
+            }
         }
     }
 }
@@ -252,6 +266,19 @@ private fun TextFieldLayoutPreview() {
                 placeholder = "Outlined TextField",
                 label = "Label",
                 supportingText = "9/20",
+            ),
+        )
+        TextField(
+            text = "",
+            onTextChange = {},
+            isError = true,
+            appearance = TextFieldAppearance(
+                variant = TextFieldVariant.Outlined,
+                singleLine = false,
+                minLines = 3,
+                label = "Label",
+                helperText = "Error message",
+                supportingText = "0/20",
             ),
         )
     }

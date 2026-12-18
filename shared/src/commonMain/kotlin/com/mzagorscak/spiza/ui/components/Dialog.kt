@@ -42,6 +42,24 @@ fun Dialog(
     }
 }
 
+/** An informational dialog with a single [confirmCTA], e.g. "OK". */
+@Composable
+fun Dialog(
+    title: String,
+    description: String,
+    confirmCTA: CTA,
+    onDismissRequest: () -> Unit = confirmCTA.onClick,
+) {
+    Dialog(onDismissRequest = onDismissRequest) {
+        BasicDialogContent(
+            title = title,
+            description = description,
+            dismissCTA = null,
+            confirmCTA = confirmCTA,
+        )
+    }
+}
+
 @Composable
 fun Dialog(
     title: String,
@@ -149,7 +167,7 @@ private fun UserInputDialogContent(
 private fun BasicDialogContent(
     title: String,
     description: String,
-    dismissCTA: CTA,
+    dismissCTA: CTA?,
     confirmCTA: CTA,
     isConfirmDestructive: Boolean = false,
     modifier: Modifier = Modifier,
@@ -181,15 +199,17 @@ private fun BasicDialogContent(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Button(
-                label = dismissCTA.label,
-                onClick = dismissCTA.onClick,
-                appearance = ButtonAppearance(
-                    variant = ButtonVariant.Tertiary,
-                    size = ButtonSize.Medium,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                ),
-            )
+            dismissCTA?.let {
+                Button(
+                    label = it.label,
+                    onClick = it.onClick,
+                    appearance = ButtonAppearance(
+                        variant = ButtonVariant.Tertiary,
+                        size = ButtonSize.Medium,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                )
+            }
 
             Button(
                 label = confirmCTA.label,
@@ -224,6 +244,13 @@ private fun DialogLayoutPreview() {
             dismissCTA = CTA(label = "Cancel", onClick = {}),
             confirmCTA = CTA(label = "Delete", onClick = {}),
             isConfirmDestructive = true,
+        )
+
+        BasicDialogContent(
+            title = "Dialog Title",
+            description = "This is a sample informational dialog description.",
+            dismissCTA = null,
+            confirmCTA = CTA(label = "OK", onClick = {}),
         )
 
         UserInputDialogContent(

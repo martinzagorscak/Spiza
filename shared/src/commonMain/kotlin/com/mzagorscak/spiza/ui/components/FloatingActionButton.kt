@@ -43,6 +43,7 @@ fun FloatingActionButton(
     icon: DrawableResource,
     onClick: () -> Unit,
     isVisible: Boolean = true,
+    contentDescription: String? = null,
     modifier: Modifier = Modifier,
 ) {
     // Starts hidden so the button also pops in when the screen first shows it.
@@ -74,7 +75,7 @@ fun FloatingActionButton(
         ) {
             Icon(
                 painter = painterResource(icon),
-                contentDescription = null,
+                contentDescription = contentDescription,
             )
         }
     }
