@@ -14,6 +14,8 @@ import com.mzagorscak.spiza.data.household.HouseholdDataSource
 import com.mzagorscak.spiza.data.local.SpizaDatabase
 import com.mzagorscak.spiza.data.local.getAndroidSpizaDatabaseBuilder
 import com.mzagorscak.spiza.data.local.getSpizaDatabase
+import com.mzagorscak.spiza.data.recipe.FirestoreRecipeDataSource
+import com.mzagorscak.spiza.data.recipe.RecipeDataSource
 import com.mzagorscak.spiza.data.remoteConfig.FirebaseRemoteConfigDataSource
 import com.mzagorscak.spiza.data.remoteConfig.RemoteConfigDataSource
 import com.mzagorscak.spiza.data.user.FirestoreUserDataSource
@@ -32,6 +34,7 @@ actual fun platformModule(): Module =
         single<CrashLogger> { AndroidCrashLogger() }
         single<UserDataSource> { FirestoreUserDataSource() }
         single<HouseholdDataSource> { FirestoreHouseholdDataSource(crashLogger = get()) }
+        single<RecipeDataSource> { FirestoreRecipeDataSource(crashLogger = get()) }
         single<AccountDataSource> { FirestoreAccountDataSource() }
         single<RemoteConfigDataSource> {
             FirebaseRemoteConfigDataSource(
