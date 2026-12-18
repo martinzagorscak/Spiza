@@ -62,3 +62,10 @@ export function asUser(env: RulesTestEnvironment, uid: string): Firestore {
 export function asSignedOut(env: RulesTestEnvironment): Firestore {
   return env.unauthenticatedContext().firestore() as unknown as Firestore;
 }
+
+export const RECIPE_ID = "recipe-1";
+
+/** A recipe as the app writes it: always all three fields, an empty link or note means "none". */
+export function recipe(overrides: Record<string, unknown> = {}) {
+  return { name: "Sarma", link: "https://www.coolinarika.com/recept/sarma", note: "", ...overrides };
+}
