@@ -2,7 +2,7 @@
 
 ## Layers and dependency direction
 - `ui` may depend on `domain`. `data` may depend on `domain`. `domain` depends on nothing project-internal except its own packages
-  (plus `kotlinx.coroutines`). No Compose, Firebase, Room, Koin or platform types in `domain/`.
+  (plus `kotlinx.coroutines` and `kotlinx.datetime`). No Compose, Firebase, Room, Koin or platform types in `domain/`.
 - ViewModels talk to **use cases only** — never to repositories, data sources or DAOs directly. No exceptions.
 - `CrashLogger` may be injected into ViewModels and repositories.
 

@@ -2,6 +2,8 @@ package com.mzagorscak.spiza.domain.di
 
 import com.mzagorscak.spiza.domain.constraints.ConstraintsManager
 import com.mzagorscak.spiza.domain.constraints.ConstraintsManagerImpl
+import com.mzagorscak.spiza.domain.time.DateProvider
+import com.mzagorscak.spiza.domain.time.SystemDateProvider
 import com.mzagorscak.spiza.domain.usecase.AddArticleItemUseCase
 import com.mzagorscak.spiza.domain.usecase.AddArticleItemUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.AddLoyaltyCardUseCase
@@ -153,6 +155,7 @@ import org.koin.dsl.module
 val domainModule =
     module {
         single<ConstraintsManager> { ConstraintsManagerImpl }
+        single<DateProvider> { SystemDateProvider() }
 
         // Settings Use Cases
         single<GetCurrentUserProfileUseCase> { GetCurrentUserProfileUseCaseImpl(repository = get()) }

@@ -84,6 +84,7 @@ kotlin {
             implementation(libs.androidx.lifecycle.viewmodelNavigation3)
             implementation(libs.navigation3.ui)
             implementation(libs.kotlinx.serialization.core)
+            implementation(libs.kotlinx.datetime)
             implementation(libs.kermit)
             implementation(libs.koin.core)
             implementation(libs.multiplatform.settings)

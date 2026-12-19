@@ -38,6 +38,7 @@ shared/src/
     domain/repository/ repository interfaces
     domain/usecase/    <Feature>UseCases.kt — interface + Impl pairs
     domain/constraints ConstraintsManager (business limits)
+    domain/time/       DateProvider (today's local date, injected so date logic is testable)
     domain/di/         domainModule (Koin)
     navigation/        Route (sealed, @Serializable) + AppNavigation (NavDisplay, callbacks wiring)
     ui/components/     reusable design-system composables
