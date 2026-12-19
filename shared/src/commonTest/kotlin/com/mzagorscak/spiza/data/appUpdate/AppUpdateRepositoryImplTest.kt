@@ -8,6 +8,7 @@ import assertk.assertions.isNull
 import assertk.assertions.single
 import com.mzagorscak.spiza.Platform
 import com.mzagorscak.spiza.crash.DataException
+import com.mzagorscak.spiza.data.remoteConfig.RemoteConfigFetcher
 import com.mzagorscak.spiza.data.remoteConfig.RemoteConfigKeys
 import com.mzagorscak.spiza.data.settings.SettingsDataSourceImpl
 import com.mzagorscak.spiza.domain.model.AppVersionConfig
@@ -36,6 +37,7 @@ class AppUpdateRepositoryImplTest {
     private fun repository(platform: Platform = Platform.Android) =
         AppUpdateRepositoryImpl(
             remoteConfigDataSource = remoteConfigDataSource,
+            remoteConfigFetcher = RemoteConfigFetcher(dataSource = remoteConfigDataSource, crashLogger = crashLogger),
             settingsDataSource = SettingsDataSourceImpl(settings = storage),
             versionProvider = FakeAppVersionProvider(),
             crashLogger = crashLogger,

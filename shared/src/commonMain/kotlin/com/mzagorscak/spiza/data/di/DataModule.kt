@@ -11,6 +11,7 @@ import com.mzagorscak.spiza.data.loyaltyCard.local.LoyaltyCardDao
 import com.mzagorscak.spiza.data.mealPlan.MealPlanRepositoryImpl
 import com.mzagorscak.spiza.data.onboarding.OnboardingRepositoryImpl
 import com.mzagorscak.spiza.data.recipe.RecipeRepositoryImpl
+import com.mzagorscak.spiza.data.remoteConfig.RemoteConfigFetcher
 import com.mzagorscak.spiza.data.repository.PermissionRepositoryImpl
 import com.mzagorscak.spiza.data.settings.SettingsDataSource
 import com.mzagorscak.spiza.data.settings.SettingsDataSourceImpl
@@ -89,9 +90,12 @@ val dataModule =
             )
         }
         single<AppShortcutsRepository> { AppShortcutsRepositoryImpl(publisher = get(), crashLogger = get()) }
+        // One instance, so the app update check and the feature flags share the app start's Remote Config fetch.
+        single<RemoteConfigFetcher> { RemoteConfigFetcher(dataSource = get(), crashLogger = get()) }
         single<AppUpdateRepository> {
             AppUpdateRepositoryImpl(
                 remoteConfigDataSource = get(),
+                remoteConfigFetcher = get(),
                 settingsDataSource = get(),
                 versionProvider = get(),
                 crashLogger = get(),

@@ -5,6 +5,7 @@ import com.mzagorscak.spiza.data.remoteConfig.LongKey
 import com.mzagorscak.spiza.data.remoteConfig.RemoteConfigDataSource
 import com.mzagorscak.spiza.data.remoteConfig.RemoteConfigKey
 import com.mzagorscak.spiza.data.remoteConfig.StringKey
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 
 /** Remote Config; a successful fetch activates the [publish]ed values like the real SDK, unset keys read their default. */
@@ -20,6 +21,13 @@ class FakeRemoteConfigDataSource : RemoteConfigDataSource {
 
     /** The fetch never completes, like a request that hangs without a connection. */
     var neverCompleteFetch = false
+
+    /** When set, [fetchAndActivate] suspends until it is completed, like a slow request. */
+    var fetchGate: CompletableDeferred<Unit>? = null
+
+    /** Fetches started, counted before [fetchFailure] applies. */
+    var fetchCount = 0
+        private set
 
     /** Publishes [value] in the console; it is read only after the next successful fetch. */
     fun <T : Any> publish(
@@ -38,6 +46,8 @@ class FakeRemoteConfigDataSource : RemoteConfigDataSource {
     }
 
     override suspend fun fetchAndActivate() {
+        fetchCount++
+        fetchGate?.await()
         fetchFailure?.let { throw it }
         if (neverCompleteFetch) awaitCancellation()
         activatedValues.clear()
