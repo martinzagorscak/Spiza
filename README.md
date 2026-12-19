@@ -2,8 +2,8 @@
 
 **Shared shopping lists for your whole household.**
 
-Spiza is a shopping-list app for Android and iOS. Members of a household share one list in real time, the app remembers
-what you often buy, and your loyalty cards are always one tap away at checkout. It is built with
+Spiza is a shopping-list app for Android and iOS. Members of a household share one list in real time and a collection of
+recipes, the app remembers what you often buy, and your loyalty cards are always one tap away at checkout. It is built with
 **Kotlin Multiplatform** and **Compose Multiplatform** — almost all code, including the UI, is shared between platforms.
 
 <p align="center">
@@ -12,6 +12,8 @@ what you often buy, and your loyalty cards are always one tap away at checkout. 
   <img src="docs/screenshots/onboarding.png" width="200" alt="Shopping list (light theme)" />
   &nbsp;
   <img src="docs/screenshots/shopping-list.png" width="200" alt="Shopping list (dark theme)" />
+  &nbsp;
+  <img src="docs/screenshots/recipes.png" width="200" alt="Recipes" />
   &nbsp;
   <img src="docs/screenshots/loyalty-cards.png" width="200" alt="Loyalty cards" />
 </p>
@@ -33,6 +35,13 @@ what you often buy, and your loyalty cards are always one tap away at checkout. 
 - Manage saved suggestions in settings: sort (alphabetically, by last use or by frequency), add, delete one or all.
 - Stored locally on the device.
 
+### Recipes
+- A recipe collection shared by all household members: a name plus a link, a note (ingredients, steps, tips) or both (up to 100 per household).
+- Every recipe is **savory** or **sweet**, shown with its own icon and card colour.
+- Search recipes by name and filter them by category.
+- Links are validated and opened in the browser; the editor saves only once the name and a link or note are filled in.
+- Leaving the editor never loses a save: writes finish in the background, offline included.
+
 ### Loyalty cards
 - Add cards by **scanning with the camera**, **loading a screenshot from the gallery**, or typing the number manually.
 - Barcode format is detected automatically and validated (EAN, UPC, Code 128, ITF, Codabar, QR, Aztec, …).
@@ -42,6 +51,7 @@ what you often buy, and your loyalty cards are always one tap away at checkout. 
 
 ### App
 - Sign in with Google.
+- Bottom navigation between the shopping list, recipes and loyalty cards.
 - Onboarding that introduces the main features.
 - Light / dark / system theme, English and Croatian language.
 - Forced and recommended app updates driven by Firebase Remote Config.
@@ -60,6 +70,16 @@ what you often buy, and your loyalty cards are always one tap away at checkout. 
     <td><img src="docs/screenshots/shopping-list.png" width="240" alt="Shopping list" /></td>
     <td><img src="docs/screenshots/suggestions.png" width="240" alt="Suggestions" /></td>
     <td><img src="docs/screenshots/household-management.png" width="240" alt="Household management" /></td>
+  </tr>
+  <tr>
+    <th>Recipes</th>
+    <th>Recipe details</th>
+    <th>Recipe editor</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/recipes.png" width="240" alt="Recipes" /></td>
+    <td><img src="docs/screenshots/recipe-details.png" width="240" alt="Recipe details" /></td>
+    <td><img src="docs/screenshots/recipe-editor.png" width="240" alt="Recipe editor" /></td>
   </tr>
   <tr>
     <th>Loyalty cards</th>
@@ -121,7 +141,7 @@ ViewModel ──► UseCase ──► Repository (interface in domain, impl in d
   behind Kotlin `Ios*Bridge` interfaces, so both platforms share the same repositories and data-source contracts.
 - **Error handling:** every ViewModel action goes through `launchSafely`, every stream through `catchAndRecord`;
   failures are classified (`Offline`, `PermissionDenied`, `NotFound`, …) and shown as localized states, never crashes.
-- **Security:** `firestore.rules` is the source of truth for who may read/write households, items, users and join keys,
+- **Security:** `firestore.rules` is the source of truth for who may read/write households, items, recipes, users and join keys,
   and is covered by emulator tests in `firestore-tests/`.
 
 ### Project structure
