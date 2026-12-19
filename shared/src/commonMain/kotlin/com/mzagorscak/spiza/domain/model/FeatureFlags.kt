@@ -6,7 +6,10 @@ data class FeatureFlags(
     val isMealPlanEnabled: Boolean,
 ) {
     companion object {
-        /** Every optional feature hidden: the remote defaults, and what is used when the flags cannot be read. */
+        /** Every optional feature shown: the remote defaults, and what is used when the flags cannot be read. */
+        val AllEnabled = FeatureFlags(isRecipesEnabled = true, isMealPlanEnabled = true)
+
+        /** Every optional feature hidden. */
         val AllDisabled = FeatureFlags(isRecipesEnabled = false, isMealPlanEnabled = false)
     }
 }

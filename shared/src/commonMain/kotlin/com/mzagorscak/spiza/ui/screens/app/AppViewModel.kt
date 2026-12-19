@@ -12,8 +12,8 @@ data class AppState(
     val isSignedIn: Boolean,
     val isOnboardingCompleted: Boolean,
     /**
-     * Null while the flags are being resolved at app start (after the Remote Config fetch). Until then the optional tabs are
-     * hidden (see `mainTabs`) and their routes are not shown, so a feature never appears and then disappears again.
+     * Null for the moment the flags are read from disk at app start. Until then every tab is shown (see `mainTabs`), like the
+     * Remote Config defaults, and the routes of optional features wait (see `FeatureGate`).
      */
     val featureFlags: FeatureFlags? = null,
 )

@@ -107,21 +107,20 @@ class AppViewModelImplTest {
         }
 
     @Test
-    fun state_showsOnlyTheAlwaysAvailableTabs_untilTheFeatureFlagsAreResolved() =
+    fun state_showsEveryTab_untilTheFeatureFlagsAreResolved() =
         runTest {
-            featureFlagRepository.featureFlags = FeatureFlags(isRecipesEnabled = true, isMealPlanEnabled = true)
+            featureFlagRepository.featureFlags = FeatureFlags.AllDisabled
             val gate = CompletableDeferred<Unit>()
             featureFlagRepository.featureFlagsGate = gate
             val viewModel = viewModel()
             assertThat(viewModel.state().value.featureFlags).isNull()
-            assertThat(mainTabs(viewModel.state().value.featureFlags)).containsExactly(MainTab.ShoppingList, MainTab.LoyaltyCards)
+            assertThat(mainTabs(viewModel.state().value.featureFlags))
+                .containsExactly(MainTab.ShoppingList, MainTab.LoyaltyCards, MainTab.Recipes, MainTab.MealPlan)
 
             gate.complete(Unit)
 
-            assertThat(viewModel.state().value.featureFlags)
-                .isEqualTo(FeatureFlags(isRecipesEnabled = true, isMealPlanEnabled = true))
-            assertThat(mainTabs(viewModel.state().value.featureFlags))
-                .containsExactly(MainTab.ShoppingList, MainTab.LoyaltyCards, MainTab.Recipes, MainTab.MealPlan)
+            assertThat(viewModel.state().value.featureFlags).isEqualTo(FeatureFlags.AllDisabled)
+            assertThat(mainTabs(viewModel.state().value.featureFlags)).containsExactly(MainTab.ShoppingList, MainTab.LoyaltyCards)
         }
 
     @Test
@@ -148,7 +147,7 @@ class AppViewModelImplTest {
     // region Error handling
 
     @Test
-    fun state_resolvesEveryFeatureAsDisabled_andRecordsIt_whenTheFeatureFlagsFail() =
+    fun state_resolvesEveryFeatureAsEnabled_andRecordsIt_whenTheFeatureFlagsFail() =
         runTest {
             // Resolving (instead of staying unknown) lets the routes restored after process death fall back instead of waiting forever.
             val failure = IllegalStateException("flags bug")
@@ -156,8 +155,9 @@ class AppViewModelImplTest {
 
             val state = viewModel().state().value
 
-            assertThat(state.featureFlags).isEqualTo(FeatureFlags.AllDisabled)
-            assertThat(mainTabs(state.featureFlags)).containsExactly(MainTab.ShoppingList, MainTab.LoyaltyCards)
+            assertThat(state.featureFlags).isEqualTo(FeatureFlags.AllEnabled)
+            assertThat(mainTabs(state.featureFlags))
+                .containsExactly(MainTab.ShoppingList, MainTab.LoyaltyCards, MainTab.Recipes, MainTab.MealPlan)
             assertThat(
                 logger.exceptions
                     .single()

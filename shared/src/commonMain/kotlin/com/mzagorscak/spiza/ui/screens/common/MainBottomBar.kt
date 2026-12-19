@@ -20,13 +20,13 @@ import spiza.shared.generated.resources.bottom_navigation_shopping_list
 
 enum class MainTab { ShoppingList, LoyaltyCards, Recipes, MealPlan }
 
-/** The tabs to show for [featureFlags]; while they are unknown (null) only the tabs that are always available. */
+/** The tabs to show for [featureFlags]; while they are unknown (null) every tab, like the Remote Config defaults. */
 fun mainTabs(featureFlags: FeatureFlags?): List<MainTab> =
     MainTab.entries.filter { tab ->
         when (tab) {
             MainTab.ShoppingList, MainTab.LoyaltyCards -> true
-            MainTab.Recipes -> featureFlags?.isRecipesEnabled == true
-            MainTab.MealPlan -> featureFlags?.isMealPlanEnabled == true
+            MainTab.Recipes -> featureFlags?.isRecipesEnabled ?: true
+            MainTab.MealPlan -> featureFlags?.isMealPlanEnabled ?: true
         }
     }
 

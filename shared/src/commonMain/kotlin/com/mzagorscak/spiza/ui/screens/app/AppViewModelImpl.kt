@@ -70,8 +70,8 @@ internal class AppViewModelImpl(
         launchSafely(
             crashLogger = crashLogger,
             context = "Resolving feature flags failed",
-            // Fails closed like the Remote Config defaults, but still resolves, so the app does not wait for the flags forever.
-            onError = { featureFlags.value = FeatureFlags.AllDisabled },
+            // Falls back to the Remote Config defaults, but still resolves, so the app does not wait for the flags forever.
+            onError = { featureFlags.value = FeatureFlags.AllEnabled },
         ) {
             featureFlags.value = getFeatureFlags()
         }

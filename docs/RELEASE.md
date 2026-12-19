@@ -104,8 +104,8 @@ How to use this file:
       `TODO(ios-release)` in `iosMain`.
 - [ ] **Remote Config for the iOS app**: create `ios_min_supported_version` and `ios_recommended_version` (section 5).
       Until they exist, iOS uses the in-app defaults (`0` = never prompt).
-- [ ] **Feature flags for the iOS app**: create `ios_recipes_enabled` and `ios_meal_plan_enabled` (section 5, *Feature flags*).
-      Until they exist and are `true`, iOS hides recipes and the meal plan.
+- [ ] **Feature flags for the iOS app**: features are on by default; to hide one on iOS, create `ios_recipes_enabled` /
+      `ios_meal_plan_enabled` = `false` (section 5, *Feature flags*).
 - [ ] **`FirebaseRemoteConfig` linked**: open the project in Xcode, let packages resolve and build; check the product is listed under
       Target → General → Frameworks, Libraries, and Embedded Content.
 - [ ] **Privacy manifest** `PrivacyInfo.xcprivacy` for the app: declare *required reason APIs* used by the app itself
@@ -170,23 +170,21 @@ Values are numbers encoded as `major * 10_000 + minor * 100 + patch` (1.2.3 → 
 
 ### Feature flags
 
-Optional features can be turned on per platform, e.g. to ship a feature on Android before its iOS version is ready.
-All flags are type **Boolean** with in-app default **`false`**: the feature stays hidden until the console says `true`.
+Optional features can be turned off per platform, e.g. to hide a feature on iOS until its iOS version is ready.
+All flags are type **Boolean** with in-app default **`true`**: the feature is shown unless the console says `false`.
 
 | Parameter | Type | Default | Effect |
 |---|---|---|---|
-| `android_recipes_enabled` / `ios_recipes_enabled` | Boolean | `false` | Shows the *Recipes* tab and its screens (list, details, editor). |
-| `android_meal_plan_enabled` / `ios_meal_plan_enabled` | Boolean | `false` | Shows the *Meal plan* tab. **Only takes effect when recipes are enabled on the same platform** (the meal plan is built from recipes). |
+| `android_recipes_enabled` / `ios_recipes_enabled` | Boolean | `true` | Shows the *Recipes* tab and its screens (list, details, editor). |
+| `android_meal_plan_enabled` / `ios_meal_plan_enabled` | Boolean | `true` | Shows the *Meal plan* tab. **Only takes effect when recipes are enabled on the same platform** (the meal plan is built from recipes). |
 
 1. A disabled feature has no tab and none of its screens can be opened; if the app was on one of them (e.g. restored after the
    system killed it), it falls back to the shopping list. Turning a feature off does not delete any data, and deleting a recipe,
    household or account still deletes its meal plan entries.
-2. Flags are applied **at app start**, from the same fetch as the update check (no extra request). The app waits for that fetch
-   (at most 5 seconds) before reading the flags; until then the recipes and meal plan tabs are hidden, so they appear once and never
-   disappear mid-session. A flag changed while the app is open takes effect on the next start; this includes values fetched by
-   the update check when returning to the app from the background, which are stored and applied on the next start.
-3. When the fetch fails (offline, error), the app uses the last values it fetched successfully; on a fresh install without any
-   fetched values every feature is off. If the values cannot be read at all, the features are off (fail closed).
+2. Flags are read **once at app start** from the values fetched on an earlier start, without waiting for the network, so the
+   tabs never change while the app opens. The update check fetches on every start; what it fetches applies on the **next** start,
+   so a flag changed in the console needs two starts to show up (one to fetch, one to apply).
+3. On a fresh install, or when the values cannot be read, every feature is on (the defaults).
 4. Release builds (both platforms) cache Remote Config for up to 1 hour, so a change reaches a device on the first start after its
    cached values are older than that; debug builds (Android debuggable builds, iOS `DEBUG`) fetch on every start.
 5. Unlike the update thresholds, conditions and rollouts (e.g. a percentage of users) are fine for flags.

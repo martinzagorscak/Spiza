@@ -106,7 +106,6 @@ val dataModule =
         single<FeatureFlagRepository> {
             FeatureFlagRepositoryImpl(
                 remoteConfigDataSource = get(),
-                remoteConfigFetcher = get(),
                 crashLogger = get(),
             )
         }

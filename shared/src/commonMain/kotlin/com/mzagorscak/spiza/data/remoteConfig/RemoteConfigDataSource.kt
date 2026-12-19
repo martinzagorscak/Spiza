@@ -54,12 +54,12 @@ object RemoteConfigKeys {
     val IOS_MIN_SUPPORTED_VERSION = long(name = "ios_min_supported_version", default = 0L)
     val IOS_RECOMMENDED_VERSION = long(name = "ios_recommended_version", default = 0L)
 
-    // Feature flags, per platform for the same reason. Off by default: a feature stays hidden until the console turns it on,
-    // so a fresh install without any fetched values never shows a feature that is not ready on its platform.
-    val ANDROID_RECIPES_ENABLED = boolean(name = "android_recipes_enabled", default = false)
-    val IOS_RECIPES_ENABLED = boolean(name = "ios_recipes_enabled", default = false)
-    val ANDROID_MEAL_PLAN_ENABLED = boolean(name = "android_meal_plan_enabled", default = false)
-    val IOS_MEAL_PLAN_ENABLED = boolean(name = "ios_meal_plan_enabled", default = false)
+    // Feature flags, per platform for the same reason. On by default: the console only turns a feature off, so the tabs are
+    // there as the app opens instead of appearing once the flags are read.
+    val ANDROID_RECIPES_ENABLED = boolean(name = "android_recipes_enabled", default = true)
+    val IOS_RECIPES_ENABLED = boolean(name = "ios_recipes_enabled", default = true)
+    val ANDROID_MEAL_PLAN_ENABLED = boolean(name = "android_meal_plan_enabled", default = true)
+    val IOS_MEAL_PLAN_ENABLED = boolean(name = "ios_meal_plan_enabled", default = true)
 
     /** Defaults of every key above, applied to the SDK before the first fetch or read. Shared with Swift as `RemoteConfigKeys.shared`. */
     val defaults: Map<String, Any> by lazy { keys.associate { it.name to it.default } }
