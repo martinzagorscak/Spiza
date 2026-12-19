@@ -106,6 +106,31 @@ service cloud.firestore {
         allow read, delete: if isMember(household());
         allow create, update: if isMember(household()) && validRecipe(request.resource.data);
       }
+
+      // The weekly meal plan is shared by the household: any member may read, plan, move and remove any entry.
+      // An entry is one recipe on one local date; the per-day limit is enforced by the app (rules can not count documents).
+      // The app deletes a recipe's entries in the same batch as the recipe, and the whole plan with its household.
+      match /mealPlan/{entryId} {
+        function household() {
+          return get(/databases/$(database)/documents/households/$(householdId)).data;
+        }
+
+        // The app always writes all three fields; moving an entry updates date and position. The date is `YYYY-MM-DD`, so
+        // the app's range queries on it sort chronologically. recipeId is a Firestore auto-id (20 characters) in practice.
+        function validMealPlanEntry(data) {
+          return data.keys().hasOnly(['recipeId', 'date', 'position'])
+              && data.keys().hasAll(['recipeId', 'date', 'position'])
+              && data.recipeId is string
+              && data.recipeId.size() > 0
+              && data.recipeId.size() <= 128
+              && data.date is string
+              && data.date.matches('\\d{4}-\\d{2}-\\d{2}')
+              && data.position is number;
+        }
+
+        allow read, delete: if isMember(household());
+        allow create, update: if isMember(household()) && validMealPlanEntry(request.resource.data);
+      }
     }
 
     match /users/{userId} {
