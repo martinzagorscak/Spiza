@@ -40,7 +40,6 @@ import spiza.shared.generated.resources.meal_plan_loading_error_description
 import spiza.shared.generated.resources.meal_plan_loading_error_title
 import spiza.shared.generated.resources.meal_plan_no_household_description
 import spiza.shared.generated.resources.meal_plan_no_household_title
-import spiza.shared.generated.resources.meal_plan_title
 import spiza.shared.generated.resources.retry
 
 private const val ERROR_LOTTIE_PATH = "files/lottie_error.json"
@@ -69,7 +68,7 @@ fun MealPlanScreen(
     Scaffold(
         topBar = {
             TopBar(
-                title = state.householdName ?: stringResource(Res.string.meal_plan_title),
+                title = state.householdName.orEmpty(),
                 trailingContent = {
                     SettingsIconButton(
                         onClick = callbacks.onSettingsClick,

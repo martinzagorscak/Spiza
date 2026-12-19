@@ -185,14 +185,14 @@ private fun WeekHeader(
 ) {
     val arrowAppearance = IconButtonAppearance(
         variant = IconButtonVariant.IconBased,
-        size = IconButtonSize.Large,
+        size = IconButtonSize.Medium,
         tintColor = MaterialTheme.colorScheme.primary,
     )
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = padding200, vertical = padding200),
+            .padding(horizontal = padding200, vertical = padding400),
     ) {
         val showThisWeek = stringResource(Res.string.meal_plan_show_this_week)
         IconButton(

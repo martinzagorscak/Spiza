@@ -89,7 +89,6 @@ import spiza.shared.generated.resources.recipes_no_results_description
 import spiza.shared.generated.resources.recipes_no_results_title
 import spiza.shared.generated.resources.recipes_search_clear
 import spiza.shared.generated.resources.recipes_search_placeholder
-import spiza.shared.generated.resources.recipes_title
 import spiza.shared.generated.resources.retry
 
 private const val ERROR_LOTTIE_PATH = "files/lottie_error.json"
@@ -123,7 +122,7 @@ fun RecipesScreen(
     Scaffold(
         topBar = {
             TopBar(
-                title = state.householdName ?: stringResource(Res.string.recipes_title),
+                title = state.householdName.orEmpty(),
                 trailingContent = {
                     SettingsIconButton(
                         onClick = callbacks.onSettingsClick,
@@ -287,10 +286,10 @@ private fun SearchAndFilters(
 ) {
     val focusManager = LocalFocusManager.current
     Column(
-        verticalArrangement = Arrangement.spacedBy(padding200),
+        verticalArrangement = Arrangement.spacedBy(padding400),
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = padding400, vertical = padding200),
+            .padding(horizontal = padding400, vertical = padding400),
     ) {
         TextField(
             text = query,

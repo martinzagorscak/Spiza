@@ -17,7 +17,7 @@
     <string name="error_offline">You're offline. Connect to the internet and try again.</string>
 
     <!--  Screen specifics  -->
-    <string name="bottom_navigation_shopping_list">Shopping list</string>
+    <string name="bottom_navigation_shopping_list">Shopping</string>
     <string name="bottom_navigation_loyalty_cards">Loyalty cards</string>
     <string name="bottom_navigation_recipes">Recipes</string>
     <string name="bottom_navigation_meal_plan">Plan</string>
@@ -188,7 +188,6 @@
     <string name="onboarding_sample_suggestion_bananas">Bananas</string>
     <string name="onboarding_sample_suggestion_yogurt">Yogurt</string>
     <string name="onboarding_sample_suggestion_coffee">Coffee</string>
-    <string name="recipes_title">Recipes</string>
     <string name="recipes_empty_title">No recipes yet</string>
     <string name="recipes_empty_description">Recipes you save are shared with everyone in your household.</string>
     <string name="recipes_loading_error_title">Something went wrong</string>
@@ -241,7 +240,6 @@
     <string name="recipes_no_results_title">No matching recipes</string>
     <string name="recipes_no_results_description">Try a different name or category.</string>
     <string name="recipe_editor_category_label">Category</string>
-    <string name="meal_plan_title">Meal plan</string>
     <string name="meal_plan_this_week">This week</string>
     <string name="meal_plan_next_week">Next week</string>
     <string name="meal_plan_show_this_week">Show this week</string>

@@ -188,7 +188,6 @@
     <string name="onboarding_sample_suggestion_bananas">Banane</string>
     <string name="onboarding_sample_suggestion_yogurt">Jogurt</string>
     <string name="onboarding_sample_suggestion_coffee">Kava</string>
-    <string name="recipes_title">Recepti</string>
     <string name="recipes_empty_title">Još nema recepata</string>
     <string name="recipes_empty_description">Recepti koje spremiš dijele se sa svim članovima kućanstva.</string>
     <string name="recipes_loading_error_title">Nešto je pošlo po zlu</string>
@@ -241,7 +240,6 @@
     <string name="recipes_no_results_title">Nema odgovarajućih recepata</string>
     <string name="recipes_no_results_description">Pokušaj s drugim nazivom ili kategorijom.</string>
     <string name="recipe_editor_category_label">Kategorija</string>
-    <string name="meal_plan_title">Plan obroka</string>
     <string name="meal_plan_this_week">Ovaj tjedan</string>
     <string name="meal_plan_next_week">Sljedeći tjedan</string>
     <string name="meal_plan_show_this_week">Prikaži ovaj tjedan</string>
