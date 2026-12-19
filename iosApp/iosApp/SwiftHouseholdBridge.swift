@@ -2,7 +2,8 @@ import FirebaseFirestore
 import Foundation
 import Shared
 
-private final class FirestoreListenerHandle: NSObject, IosListenerHandle {
+// Shared by every bridge that returns a listener (SwiftHouseholdBridge, SwiftMealPlanBridge).
+final class FirestoreListenerHandle: NSObject, IosListenerHandle {
     private let registration: ListenerRegistration
 
     init(_ registration: ListenerRegistration) {

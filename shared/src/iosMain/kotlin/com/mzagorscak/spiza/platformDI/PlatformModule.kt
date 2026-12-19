@@ -14,6 +14,8 @@ import com.mzagorscak.spiza.data.household.IosHouseholdDataSource
 import com.mzagorscak.spiza.data.local.SpizaDatabase
 import com.mzagorscak.spiza.data.local.getIosSpizaDatabaseBuilder
 import com.mzagorscak.spiza.data.local.getSpizaDatabase
+import com.mzagorscak.spiza.data.mealPlan.IosMealPlanDataSource
+import com.mzagorscak.spiza.data.mealPlan.MealPlanDataSource
 import com.mzagorscak.spiza.data.recipe.IosRecipeDataSource
 import com.mzagorscak.spiza.data.recipe.RecipeDataSource
 import com.mzagorscak.spiza.data.remoteConfig.IosRemoteConfigDataSource
@@ -38,6 +40,12 @@ actual fun platformModule(): Module =
         single<HouseholdDataSource> { IosHouseholdDataSource(bridge = get()) }
         single<RecipeDataSource> {
             IosRecipeDataSource(
+                bridge = get(),
+                crashLogger = get(),
+            )
+        }
+        single<MealPlanDataSource> {
+            IosMealPlanDataSource(
                 bridge = get(),
                 crashLogger = get(),
             )

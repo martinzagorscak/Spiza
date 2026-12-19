@@ -4,6 +4,7 @@ import com.mzagorscak.spiza.auth.IosAuthBridge
 import com.mzagorscak.spiza.crash.IosCrashLoggerBridge
 import com.mzagorscak.spiza.data.account.IosAccountBridge
 import com.mzagorscak.spiza.data.household.IosHouseholdBridge
+import com.mzagorscak.spiza.data.mealPlan.IosMealPlanBridge
 import com.mzagorscak.spiza.data.recipe.IosRecipeBridge
 import com.mzagorscak.spiza.data.remoteConfig.IosRemoteConfigBridge
 import com.mzagorscak.spiza.data.user.IosUserBridge
@@ -15,6 +16,7 @@ fun initKoinIos(
     userBridge: IosUserBridge,
     householdBridge: IosHouseholdBridge,
     recipeBridge: IosRecipeBridge,
+    mealPlanBridge: IosMealPlanBridge,
     accountBridge: IosAccountBridge,
     remoteConfigBridge: IosRemoteConfigBridge,
 ) {
@@ -26,6 +28,7 @@ fun initKoinIos(
                 single<IosUserBridge> { userBridge }
                 single<IosHouseholdBridge> { householdBridge }
                 single<IosRecipeBridge> { recipeBridge }
+                single<IosMealPlanBridge> { mealPlanBridge }
                 single<IosAccountBridge> { accountBridge }
                 single<IosRemoteConfigBridge> { remoteConfigBridge }
             },

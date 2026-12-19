@@ -37,6 +37,7 @@ struct iOSApp: App {
             userBridge: SwiftUserBridge(),
             householdBridge: SwiftHouseholdBridge(),
             recipeBridge: SwiftRecipeBridge(),
+            mealPlanBridge: SwiftMealPlanBridge(),
             accountBridge: SwiftAccountBridge(),
             remoteConfigBridge: SwiftRemoteConfigBridge())
     }
