@@ -2,6 +2,7 @@ package com.mzagorscak.spiza.data.di
 
 import com.mzagorscak.spiza.data.account.AccountRepositoryImpl
 import com.mzagorscak.spiza.data.appUpdate.AppUpdateRepositoryImpl
+import com.mzagorscak.spiza.data.featureFlags.FeatureFlagRepositoryImpl
 import com.mzagorscak.spiza.data.household.HouseholdRepositoryImpl
 import com.mzagorscak.spiza.data.local.LocalDataCleaner
 import com.mzagorscak.spiza.data.local.RoomLocalDataCleaner
@@ -23,6 +24,7 @@ import com.mzagorscak.spiza.data.user.UserRepositoryImpl
 import com.mzagorscak.spiza.domain.repository.AccountRepository
 import com.mzagorscak.spiza.domain.repository.AppShortcutsRepository
 import com.mzagorscak.spiza.domain.repository.AppUpdateRepository
+import com.mzagorscak.spiza.domain.repository.FeatureFlagRepository
 import com.mzagorscak.spiza.domain.repository.HouseholdRepository
 import com.mzagorscak.spiza.domain.repository.LoyaltyCardRepository
 import com.mzagorscak.spiza.domain.repository.MealPlanRepository
@@ -98,6 +100,13 @@ val dataModule =
                 remoteConfigFetcher = get(),
                 settingsDataSource = get(),
                 versionProvider = get(),
+                crashLogger = get(),
+            )
+        }
+        single<FeatureFlagRepository> {
+            FeatureFlagRepositoryImpl(
+                remoteConfigDataSource = get(),
+                remoteConfigFetcher = get(),
                 crashLogger = get(),
             )
         }

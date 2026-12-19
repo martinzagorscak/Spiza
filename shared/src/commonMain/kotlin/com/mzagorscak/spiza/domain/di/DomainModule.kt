@@ -68,6 +68,8 @@ import com.mzagorscak.spiza.domain.usecase.GetCurrentThemeModeUseCase
 import com.mzagorscak.spiza.domain.usecase.GetCurrentThemeModeUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.GetCurrentUserProfileUseCase
 import com.mzagorscak.spiza.domain.usecase.GetCurrentUserProfileUseCaseImpl
+import com.mzagorscak.spiza.domain.usecase.GetFeatureFlagsUseCase
+import com.mzagorscak.spiza.domain.usecase.GetFeatureFlagsUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.GetHouseholdJoinKeyUseCase
 import com.mzagorscak.spiza.domain.usecase.GetHouseholdJoinKeyUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.GetLoyaltyCardByIdUseCase
@@ -281,6 +283,9 @@ val domainModule =
         // App Update Use Cases
         single<GetAppUpdateStatusUseCase> { GetAppUpdateStatusUseCaseImpl(repository = get()) }
         single<DismissRecommendedUpdateUseCase> { DismissRecommendedUpdateUseCaseImpl(repository = get()) }
+
+        // Feature Flag Use Cases
+        single<GetFeatureFlagsUseCase> { GetFeatureFlagsUseCaseImpl(repository = get()) }
 
         // Onboarding Use Cases
         single<ObserveOnboardingCompletedUseCase> { ObserveOnboardingCompletedUseCaseImpl(repository = get()) }
