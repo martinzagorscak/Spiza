@@ -69,3 +69,10 @@ export const RECIPE_ID = "recipe-1";
 export function recipe(overrides: Record<string, unknown> = {}) {
   return { name: "Sarma", link: "https://www.coolinarika.com/recept/sarma", note: "", category: "savory", ...overrides };
 }
+
+export const MEAL_PLAN_ENTRY_ID = "entry-1";
+
+/** A meal plan entry as the app writes it: always all three fields, the date as `YYYY-MM-DD`. */
+export function mealPlanEntry(overrides: Record<string, unknown> = {}) {
+  return { recipeId: RECIPE_ID, date: "2026-12-21", position: 1, ...overrides };
+}
