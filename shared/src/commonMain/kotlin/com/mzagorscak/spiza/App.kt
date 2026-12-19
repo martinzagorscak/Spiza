@@ -31,6 +31,7 @@ fun App() {
                 AppNavigation(
                     isSignedIn = state.isSignedIn,
                     isOnboardingCompleted = state.isOnboardingCompleted,
+                    featureFlags = state.featureFlags,
                 )
             }
         }

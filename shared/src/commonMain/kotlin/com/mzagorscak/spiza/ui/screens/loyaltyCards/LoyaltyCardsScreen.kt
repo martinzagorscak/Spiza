@@ -39,6 +39,7 @@ import spiza.shared.generated.resources.loyalty_cards_title
 @Composable
 fun LoyaltyCardsScreen(
     state: LoyaltyCardsState,
+    mainTabs: List<MainTab>,
     callbacks: LoyaltyCardsScreenCallbacks,
     sharedTransition: LoyaltyCardSharedTransition,
     modifier: Modifier = Modifier,
@@ -73,6 +74,7 @@ fun LoyaltyCardsScreen(
         },
         bottomBar = {
             MainBottomBar(
+                tabs = mainTabs,
                 selectedTab = MainTab.LoyaltyCards,
                 onTabClick = callbacks.onTabClick,
             )

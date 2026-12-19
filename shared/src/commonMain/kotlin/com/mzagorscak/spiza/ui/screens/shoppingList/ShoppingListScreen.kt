@@ -60,6 +60,7 @@ private const val OPEN_DRAWER_FRACTION = 0.75f
 fun ShoppingListScreen(
     headerState: ShoppingListState.Header,
     bodyState: ShoppingListState.Body,
+    mainTabs: List<MainTab>,
     callbacks: ShoppingListScreenCallbacks,
     modifier: Modifier = Modifier,
 ) {
@@ -131,6 +132,7 @@ fun ShoppingListScreen(
             },
             bottomBar = {
                 MainBottomBar(
+                    tabs = mainTabs,
                     selectedTab = MainTab.ShoppingList,
                     onTabClick = callbacks.onTabClick,
                 )
@@ -264,6 +266,7 @@ private fun ShoppingListScreenPreview() {
                 doneItems = listOf(PresentableArticleItem(id = "3", text = "Bread", isChecked = true)),
                 areCheckedItemsCollapsed = false,
             ),
+            mainTabs = MainTab.entries,
             callbacks = PreviewCallbacks,
         )
     }
@@ -286,6 +289,7 @@ private fun ShoppingListScreenLockedPreview() {
                 areCheckedItemsCollapsed = false,
                 isLocked = true,
             ),
+            mainTabs = MainTab.entries,
             callbacks = PreviewCallbacks,
         )
     }
@@ -298,6 +302,7 @@ private fun ShoppingListScreenQuotaExceededPreview() {
         ShoppingListScreen(
             headerState = ShoppingListState.Header(),
             bodyState = ShoppingListState.Body.Error(errorType = ShoppingListState.ErrorType.QuotaExceeded),
+            mainTabs = MainTab.entries,
             callbacks = PreviewCallbacks,
         )
     }

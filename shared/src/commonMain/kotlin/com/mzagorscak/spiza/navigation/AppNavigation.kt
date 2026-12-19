@@ -4,12 +4,18 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -28,13 +34,17 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.savedstate.serialization.SavedStateConfiguration
 import com.mzagorscak.spiza.crash.CrashLogger
 import com.mzagorscak.spiza.domain.model.AppUpdateStatus
+import com.mzagorscak.spiza.domain.model.FeatureFlags
 import com.mzagorscak.spiza.permissions.rememberPlatformPermissionsController
 import com.mzagorscak.spiza.ui.appStore.rememberOpenAppStore
+import com.mzagorscak.spiza.ui.components.LoadingIndicator
+import com.mzagorscak.spiza.ui.components.LoadingIndicatorSize
 import com.mzagorscak.spiza.ui.components.common.performHapticFeedback
 import com.mzagorscak.spiza.ui.screens.appUpdate.AppUpdateScreen
 import com.mzagorscak.spiza.ui.screens.appUpdate.AppUpdateScreenCallbacks
 import com.mzagorscak.spiza.ui.screens.appUpdate.AppUpdateViewModel
 import com.mzagorscak.spiza.ui.screens.common.MainTab
+import com.mzagorscak.spiza.ui.screens.common.mainTabs
 import com.mzagorscak.spiza.ui.screens.createHousehold.CreateHouseholdCallbacks
 import com.mzagorscak.spiza.ui.screens.createHousehold.CreateHouseholdScreen
 import com.mzagorscak.spiza.ui.screens.createHousehold.CreateHouseholdViewModel
@@ -88,6 +98,7 @@ import org.koin.core.parameter.parametersOf
 fun AppNavigation(
     isSignedIn: Boolean,
     isOnboardingCompleted: Boolean,
+    featureFlags: FeatureFlags?,
 ) {
     val startRoute = startRoute(isSignedIn = isSignedIn, isOnboardingCompleted = isOnboardingCompleted)
     val hapticFeedback = LocalHapticFeedback.current
@@ -116,6 +127,16 @@ fun AppNavigation(
         shortcutNavigationRequests.consume(cardId)
     }
 
+    // Declared after the effects above so it sees their result. Once the flags are resolved, every back stack change is checked, so no
+    // entry point (a tab, a button, a stack restored after process death) can open a disabled feature: its routes are dropped,
+    // which falls back to the shopping list below them. Until then the gated entries wait (see FeatureGate).
+    LaunchedEffect(featureFlags, startRoute) {
+        val flags = featureFlags ?: return@LaunchedEffect
+        snapshotFlow { backStack.toList() }.collect {
+            backStack.removeDisabledRoutes(featureFlags = flags, startRoute = startRoute)
+        }
+    }
+
     val appUpdateViewModel = koinViewModel<AppUpdateViewModel>()
     val appUpdateState by appUpdateViewModel.state().collectAsStateWithLifecycle()
     val openAppStore = rememberOpenAppStore(crashLogger = koinInject<CrashLogger>())
@@ -128,7 +149,11 @@ fun AppNavigation(
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (isUpdateRequired.not()) {
-            AppNavDisplay(backStack = backStack, hapticFeedback = hapticFeedback)
+            AppNavDisplay(
+                backStack = backStack,
+                featureFlags = featureFlags,
+                hapticFeedback = hapticFeedback,
+            )
         }
         // Drawn above NavDisplay (also above Login) instead of being a Route, so navigation cannot bypass it.
         AppUpdateScreen(
@@ -154,8 +179,14 @@ fun AppNavigation(
 @Composable
 private fun AppNavDisplay(
     backStack: NavBackStack<NavKey>,
+    featureFlags: FeatureFlags?,
     hapticFeedback: HapticFeedback,
 ) {
+    // NavDisplay remembers the NavEntries per back stack (rememberDecoratedNavEntries), so a plain value captured by an entry's
+    // content would stay what it was when the entry was created (e.g. null before the flags resolved). Reading them through State
+    // makes the entries recompose when the flags resolve.
+    val currentFeatureFlags by rememberUpdatedState(featureFlags)
+    val visibleTabs by remember { derivedStateOf { mainTabs(currentFeatureFlags) } }
     SharedTransitionLayout {
         NavDisplay(
             backStack = backStack,
@@ -258,6 +289,7 @@ private fun AppNavDisplay(
                         ShoppingListScreen(
                             headerState = headerState,
                             bodyState = bodyState,
+                            mainTabs = visibleTabs,
                             callbacks = remember {
                                 ShoppingListScreenCallbacks(
                                     onSettingsClick = {
@@ -483,6 +515,7 @@ private fun AppNavDisplay(
                         val state by viewModel.state().collectAsStateWithLifecycle()
                         LoyaltyCardsScreen(
                             state = state,
+                            mainTabs = visibleTabs,
                             sharedTransition = LoyaltyCardSharedTransition(
                                 sharedTransitionScope = this@SharedTransitionLayout,
                                 animatedVisibilityScope = LocalNavAnimatedContentScope.current,
@@ -605,220 +638,250 @@ private fun AppNavDisplay(
                             },
                         )
                     }
-                    entry<Route.Recipes>(metadata = tabTransition) {
-                        val viewModel = koinViewModel<RecipesViewModel>()
-                        val state by viewModel.state().collectAsStateWithLifecycle()
-                        val uriHandler = LocalUriHandler.current
-                        // Recipes are fetched, not listened to: fetch again when returning to the screen (or to the app),
-                        // so changes made on other screens or by other members show up.
-                        LifecycleStartEffect(viewModel) {
-                            viewModel.onScreenVisible()
-                            onStopOrDispose {}
+                    entry<Route.Recipes>(metadata = tabTransition) { key ->
+                        FeatureGate(route = key, featureFlags = currentFeatureFlags) {
+                            val viewModel = koinViewModel<RecipesViewModel>()
+                            val state by viewModel.state().collectAsStateWithLifecycle()
+                            val uriHandler = LocalUriHandler.current
+                            // Recipes are fetched, not listened to: fetch again when returning to the screen (or to the app),
+                            // so changes made on other screens or by other members show up.
+                            LifecycleStartEffect(viewModel) {
+                                viewModel.onScreenVisible()
+                                onStopOrDispose {}
+                            }
+                            RecipesScreen(
+                                state = state,
+                                mainTabs = visibleTabs,
+                                callbacks = remember {
+                                    RecipesScreenCallbacks(
+                                        onSettingsClick = {
+                                            performHapticFeedback(hapticFeedback)
+                                            backStack.add(Route.Settings)
+                                        },
+                                        onTabClick = { tab ->
+                                            performHapticFeedback(hapticFeedback)
+                                            backStack.switchTab(tab)
+                                        },
+                                        onCreateHouseholdClick = {
+                                            performHapticFeedback(hapticFeedback)
+                                            backStack.add(Route.CreateHousehold())
+                                        },
+                                        onRefresh = {
+                                            performHapticFeedback(hapticFeedback)
+                                            viewModel.onRefresh()
+                                        },
+                                        onRetryClick = {
+                                            performHapticFeedback(hapticFeedback)
+                                            viewModel.onRetry()
+                                        },
+                                        onQueryChange = viewModel::onQueryChange,
+                                        onCategoryFilterChange = { category ->
+                                            performHapticFeedback(hapticFeedback)
+                                            viewModel.onCategoryFilterChange(category)
+                                        },
+                                        onRecipeClick = { householdId, recipeId ->
+                                            performHapticFeedback(hapticFeedback)
+                                            backStack.add(Route.RecipeDetails(householdId = householdId, recipeId = recipeId))
+                                        },
+                                        onAddRecipeClick = { householdId ->
+                                            performHapticFeedback(hapticFeedback)
+                                            backStack.add(Route.RecipeEditor(householdId = householdId))
+                                        },
+                                        onLinkClick = { link ->
+                                            performHapticFeedback(hapticFeedback)
+                                            uriHandler.openLink(link = link, onFailure = viewModel::onLinkOpenFailed)
+                                        },
+                                        onErrorShown = viewModel::onErrorShown,
+                                    )
+                                },
+                            )
                         }
-                        RecipesScreen(
-                            state = state,
-                            callbacks = remember {
-                                RecipesScreenCallbacks(
-                                    onSettingsClick = {
-                                        performHapticFeedback(hapticFeedback)
-                                        backStack.add(Route.Settings)
-                                    },
-                                    onTabClick = { tab ->
-                                        performHapticFeedback(hapticFeedback)
-                                        backStack.switchTab(tab)
-                                    },
-                                    onCreateHouseholdClick = {
-                                        performHapticFeedback(hapticFeedback)
-                                        backStack.add(Route.CreateHousehold())
-                                    },
-                                    onRefresh = {
-                                        performHapticFeedback(hapticFeedback)
-                                        viewModel.onRefresh()
-                                    },
-                                    onRetryClick = {
-                                        performHapticFeedback(hapticFeedback)
-                                        viewModel.onRetry()
-                                    },
-                                    onQueryChange = viewModel::onQueryChange,
-                                    onCategoryFilterChange = { category ->
-                                        performHapticFeedback(hapticFeedback)
-                                        viewModel.onCategoryFilterChange(category)
-                                    },
-                                    onRecipeClick = { householdId, recipeId ->
-                                        performHapticFeedback(hapticFeedback)
-                                        backStack.add(Route.RecipeDetails(householdId = householdId, recipeId = recipeId))
-                                    },
-                                    onAddRecipeClick = { householdId ->
-                                        performHapticFeedback(hapticFeedback)
-                                        backStack.add(Route.RecipeEditor(householdId = householdId))
-                                    },
-                                    onLinkClick = { link ->
-                                        performHapticFeedback(hapticFeedback)
-                                        uriHandler.openLink(link = link, onFailure = viewModel::onLinkOpenFailed)
-                                    },
-                                    onErrorShown = viewModel::onErrorShown,
-                                )
-                            },
-                        )
                     }
-                    entry<Route.MealPlan>(metadata = tabTransition) {
-                        val viewModel = koinViewModel<MealPlanViewModel>()
-                        val state by viewModel.state().collectAsStateWithLifecycle()
-                        // Returning to the screen (or to the app) fetches the recipes again and moves on to a new week.
-                        LifecycleStartEffect(viewModel) {
-                            viewModel.onScreenVisible()
-                            onStopOrDispose {}
+                    entry<Route.MealPlan>(metadata = tabTransition) { key ->
+                        FeatureGate(route = key, featureFlags = currentFeatureFlags) {
+                            val viewModel = koinViewModel<MealPlanViewModel>()
+                            val state by viewModel.state().collectAsStateWithLifecycle()
+                            // Returning to the screen (or to the app) fetches the recipes again and moves on to a new week.
+                            LifecycleStartEffect(viewModel) {
+                                viewModel.onScreenVisible()
+                                onStopOrDispose {}
+                            }
+                            MealPlanScreen(
+                                state = state,
+                                mainTabs = visibleTabs,
+                                callbacks = remember {
+                                    MealPlanScreenCallbacks(
+                                        onSettingsClick = {
+                                            performHapticFeedback(hapticFeedback)
+                                            backStack.add(Route.Settings)
+                                        },
+                                        onTabClick = { tab ->
+                                            performHapticFeedback(hapticFeedback)
+                                            backStack.switchTab(tab)
+                                        },
+                                        onCreateHouseholdClick = {
+                                            performHapticFeedback(hapticFeedback)
+                                            backStack.add(Route.CreateHousehold())
+                                        },
+                                        onRetryClick = {
+                                            performHapticFeedback(hapticFeedback)
+                                            viewModel.onRetry()
+                                        },
+                                        onGoToRecipesClick = {
+                                            performHapticFeedback(hapticFeedback)
+                                            backStack.switchTab(MainTab.Recipes)
+                                        },
+                                        onRecipeClick = { householdId, recipeId ->
+                                            performHapticFeedback(hapticFeedback)
+                                            backStack.add(Route.RecipeDetails(householdId = householdId, recipeId = recipeId))
+                                        },
+                                        onWeekSwitch = { performHapticFeedback(hapticFeedback) },
+                                        onDragStart = { performHapticFeedback(hapticFeedback) },
+                                        onRecipeDropped = { recipeId, date ->
+                                            performHapticFeedback(hapticFeedback)
+                                            viewModel.onRecipeDropped(recipeId = recipeId, date = date)
+                                        },
+                                        onEntryDropped = { entryId, date ->
+                                            performHapticFeedback(hapticFeedback)
+                                            viewModel.onEntryDropped(entryId = entryId, date = date)
+                                        },
+                                        onRemoveEntry = { entryId ->
+                                            performHapticFeedback(hapticFeedback)
+                                            viewModel.onRemoveEntry(entryId = entryId)
+                                        },
+                                        onAddClick = { date ->
+                                            performHapticFeedback(hapticFeedback)
+                                            viewModel.onAddClick(date = date)
+                                        },
+                                        onPickerQueryChange = viewModel::onPickerQueryChange,
+                                        onPickerRecipeClick = { recipeId ->
+                                            performHapticFeedback(hapticFeedback)
+                                            viewModel.onPickerRecipeClick(recipeId = recipeId)
+                                        },
+                                        onPickerDismiss = viewModel::onPickerDismiss,
+                                        onSnackbarShown = viewModel::onSnackbarShown,
+                                    )
+                                },
+                            )
                         }
-                        MealPlanScreen(
-                            state = state,
-                            callbacks = remember {
-                                MealPlanScreenCallbacks(
-                                    onSettingsClick = {
-                                        performHapticFeedback(hapticFeedback)
-                                        backStack.add(Route.Settings)
-                                    },
-                                    onTabClick = { tab ->
-                                        performHapticFeedback(hapticFeedback)
-                                        backStack.switchTab(tab)
-                                    },
-                                    onCreateHouseholdClick = {
-                                        performHapticFeedback(hapticFeedback)
-                                        backStack.add(Route.CreateHousehold())
-                                    },
-                                    onRetryClick = {
-                                        performHapticFeedback(hapticFeedback)
-                                        viewModel.onRetry()
-                                    },
-                                    onGoToRecipesClick = {
-                                        performHapticFeedback(hapticFeedback)
-                                        backStack.switchTab(MainTab.Recipes)
-                                    },
-                                    onRecipeClick = { householdId, recipeId ->
-                                        performHapticFeedback(hapticFeedback)
-                                        backStack.add(Route.RecipeDetails(householdId = householdId, recipeId = recipeId))
-                                    },
-                                    onWeekSwitch = { performHapticFeedback(hapticFeedback) },
-                                    onDragStart = { performHapticFeedback(hapticFeedback) },
-                                    onRecipeDropped = { recipeId, date ->
-                                        performHapticFeedback(hapticFeedback)
-                                        viewModel.onRecipeDropped(recipeId = recipeId, date = date)
-                                    },
-                                    onEntryDropped = { entryId, date ->
-                                        performHapticFeedback(hapticFeedback)
-                                        viewModel.onEntryDropped(entryId = entryId, date = date)
-                                    },
-                                    onRemoveEntry = { entryId ->
-                                        performHapticFeedback(hapticFeedback)
-                                        viewModel.onRemoveEntry(entryId = entryId)
-                                    },
-                                    onAddClick = { date ->
-                                        performHapticFeedback(hapticFeedback)
-                                        viewModel.onAddClick(date = date)
-                                    },
-                                    onPickerQueryChange = viewModel::onPickerQueryChange,
-                                    onPickerRecipeClick = { recipeId ->
-                                        performHapticFeedback(hapticFeedback)
-                                        viewModel.onPickerRecipeClick(recipeId = recipeId)
-                                    },
-                                    onPickerDismiss = viewModel::onPickerDismiss,
-                                    onSnackbarShown = viewModel::onSnackbarShown,
-                                )
-                            },
-                        )
                     }
                     entry<Route.RecipeDetails> { key ->
-                        val viewModel = koinViewModel<RecipeDetailsViewModel>(
-                            parameters = { parametersOf(key.householdId, key.recipeId) },
-                        )
-                        val state by viewModel.state().collectAsStateWithLifecycle()
-                        val uriHandler = LocalUriHandler.current
-                        // The recipe is fetched, not listened to: fetch again when returning to the screen (or to the app),
-                        // so changes made on other screens or by other members show up.
-                        LifecycleStartEffect(viewModel) {
-                            viewModel.onScreenVisible()
-                            onStopOrDispose {}
+                        FeatureGate(route = key, featureFlags = currentFeatureFlags) {
+                            val viewModel = koinViewModel<RecipeDetailsViewModel>(
+                                parameters = { parametersOf(key.householdId, key.recipeId) },
+                            )
+                            val state by viewModel.state().collectAsStateWithLifecycle()
+                            val uriHandler = LocalUriHandler.current
+                            // The recipe is fetched, not listened to: fetch again when returning to the screen (or to the app),
+                            // so changes made on other screens or by other members show up.
+                            LifecycleStartEffect(viewModel) {
+                                viewModel.onScreenVisible()
+                                onStopOrDispose {}
+                            }
+                            RecipeDetailsScreen(
+                                state = state,
+                                callbacks = remember(key) {
+                                    RecipeDetailsScreenCallbacks(
+                                        onBackClick = {
+                                            performHapticFeedback(hapticFeedback)
+                                            backStack.popIfTop(key)
+                                        },
+                                        onEditClick = {
+                                            performHapticFeedback(hapticFeedback)
+                                            backStack.add(Route.RecipeEditor(householdId = key.householdId, recipeId = key.recipeId))
+                                        },
+                                        onRetryClick = {
+                                            performHapticFeedback(hapticFeedback)
+                                            viewModel.onRetry()
+                                        },
+                                        onLinkClick = { link ->
+                                            performHapticFeedback(hapticFeedback)
+                                            uriHandler.openLink(link = link, onFailure = viewModel::onLinkOpenFailed)
+                                        },
+                                        onErrorShown = viewModel::onErrorShown,
+                                    )
+                                },
+                            )
                         }
-                        RecipeDetailsScreen(
-                            state = state,
-                            callbacks = remember(key) {
-                                RecipeDetailsScreenCallbacks(
-                                    onBackClick = {
-                                        performHapticFeedback(hapticFeedback)
-                                        backStack.popIfTop(key)
-                                    },
-                                    onEditClick = {
-                                        performHapticFeedback(hapticFeedback)
-                                        backStack.add(Route.RecipeEditor(householdId = key.householdId, recipeId = key.recipeId))
-                                    },
-                                    onRetryClick = {
-                                        performHapticFeedback(hapticFeedback)
-                                        viewModel.onRetry()
-                                    },
-                                    onLinkClick = { link ->
-                                        performHapticFeedback(hapticFeedback)
-                                        uriHandler.openLink(link = link, onFailure = viewModel::onLinkOpenFailed)
-                                    },
-                                    onErrorShown = viewModel::onErrorShown,
-                                )
-                            },
-                        )
                     }
                     entry<Route.RecipeEditor> { key ->
-                        val viewModel = koinViewModel<RecipeEditorViewModel>(
-                            parameters = { parametersOf(key.householdId, key.recipeId) },
-                        )
-                        val state by viewModel.state().collectAsStateWithLifecycle()
-                        RecipeEditorScreen(
-                            state = state,
-                            callbacks = remember(key) {
-                                RecipeEditorScreenCallbacks(
-                                    onBackClick = {
-                                        performHapticFeedback(hapticFeedback)
-                                        viewModel.onBackClick()
-                                    },
-                                    onNameChange = viewModel::onNameChange,
-                                    onLinkChange = viewModel::onLinkChange,
-                                    onNoteChange = viewModel::onNoteChange,
-                                    onCategoryChange = { category ->
-                                        performHapticFeedback(hapticFeedback)
-                                        viewModel.onCategoryChange(category)
-                                    },
-                                    onSaveClick = {
-                                        performHapticFeedback(hapticFeedback)
-                                        viewModel.onSaveClick()
-                                    },
-                                    onDeleteClick = {
-                                        performHapticFeedback(hapticFeedback)
-                                        viewModel.onDeleteClick()
-                                    },
-                                    onDeleteConfirm = {
-                                        performHapticFeedback(hapticFeedback)
-                                        viewModel.onDeleteConfirm()
-                                    },
-                                    onDiscardConfirm = {
-                                        performHapticFeedback(hapticFeedback)
-                                        viewModel.onDiscardConfirm()
-                                    },
-                                    onDismissDialog = viewModel::onDismissDialog,
-                                    onRetryClick = {
-                                        performHapticFeedback(hapticFeedback)
-                                        viewModel.onRetry()
-                                    },
-                                    onBackToListClick = {
-                                        performHapticFeedback(hapticFeedback)
-                                        viewModel.onBackToListClick()
-                                    },
-                                    onErrorShown = viewModel::onErrorShown,
-                                    onNavigation = { navigation ->
-                                        viewModel.onNavigationHandled()
-                                        backStack.leaveRecipeEditor(editor = key, navigation = navigation)
-                                    },
-                                )
-                            },
-                        )
+                        FeatureGate(route = key, featureFlags = currentFeatureFlags) {
+                            val viewModel = koinViewModel<RecipeEditorViewModel>(
+                                parameters = { parametersOf(key.householdId, key.recipeId) },
+                            )
+                            val state by viewModel.state().collectAsStateWithLifecycle()
+                            RecipeEditorScreen(
+                                state = state,
+                                callbacks = remember(key) {
+                                    RecipeEditorScreenCallbacks(
+                                        onBackClick = {
+                                            performHapticFeedback(hapticFeedback)
+                                            viewModel.onBackClick()
+                                        },
+                                        onNameChange = viewModel::onNameChange,
+                                        onLinkChange = viewModel::onLinkChange,
+                                        onNoteChange = viewModel::onNoteChange,
+                                        onCategoryChange = { category ->
+                                            performHapticFeedback(hapticFeedback)
+                                            viewModel.onCategoryChange(category)
+                                        },
+                                        onSaveClick = {
+                                            performHapticFeedback(hapticFeedback)
+                                            viewModel.onSaveClick()
+                                        },
+                                        onDeleteClick = {
+                                            performHapticFeedback(hapticFeedback)
+                                            viewModel.onDeleteClick()
+                                        },
+                                        onDeleteConfirm = {
+                                            performHapticFeedback(hapticFeedback)
+                                            viewModel.onDeleteConfirm()
+                                        },
+                                        onDiscardConfirm = {
+                                            performHapticFeedback(hapticFeedback)
+                                            viewModel.onDiscardConfirm()
+                                        },
+                                        onDismissDialog = viewModel::onDismissDialog,
+                                        onRetryClick = {
+                                            performHapticFeedback(hapticFeedback)
+                                            viewModel.onRetry()
+                                        },
+                                        onBackToListClick = {
+                                            performHapticFeedback(hapticFeedback)
+                                            viewModel.onBackToListClick()
+                                        },
+                                        onErrorShown = viewModel::onErrorShown,
+                                        onNavigation = { navigation ->
+                                            viewModel.onNavigationHandled()
+                                            backStack.leaveRecipeEditor(editor = key, navigation = navigation)
+                                        },
+                                    )
+                                },
+                            )
+                        }
                     }
                 },
         )
+    }
+}
+
+// A restored back stack can contain a feature's route before the flags are resolved: wait instead of showing a feature that may be
+// disabled. A disabled route shows the same loader for the moment until the guard in AppNavigation removes it.
+@Composable
+private fun FeatureGate(
+    route: Route,
+    featureFlags: FeatureFlags?,
+    content: @Composable () -> Unit,
+) {
+    if (featureFlags?.let { route.isEnabled(it) } == true) {
+        content()
+    } else {
+        Box(
+            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+            contentAlignment = Alignment.Center,
+        ) {
+            LoadingIndicator(size = LoadingIndicatorSize.Large)
+        }
     }
 }
 

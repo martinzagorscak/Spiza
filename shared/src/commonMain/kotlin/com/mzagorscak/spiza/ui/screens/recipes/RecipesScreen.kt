@@ -103,6 +103,7 @@ private val RecipeListBottomPadding = 88.dp
 @Composable
 fun RecipesScreen(
     state: RecipesState,
+    mainTabs: List<MainTab>,
     callbacks: RecipesScreenCallbacks,
     modifier: Modifier = Modifier,
 ) {
@@ -133,6 +134,7 @@ fun RecipesScreen(
         },
         bottomBar = {
             MainBottomBar(
+                tabs = mainTabs,
                 selectedTab = MainTab.Recipes,
                 onTabClick = callbacks.onTabClick,
             )
@@ -497,6 +499,7 @@ private fun RecipesScreenPreviewLightMode() {
     TheAppTheme {
         RecipesScreen(
             state = PreviewContentState,
+            mainTabs = MainTab.entries,
             callbacks = PreviewCallbacks,
         )
     }
@@ -508,6 +511,7 @@ private fun RecipesScreenPreviewDarkMode() {
     TheAppTheme(darkTheme = true) {
         RecipesScreen(
             state = PreviewContentState,
+            mainTabs = MainTab.entries,
             callbacks = PreviewCallbacks,
         )
     }
@@ -519,6 +523,7 @@ private fun RecipesScreenEmptyPreview() {
     TheAppTheme {
         RecipesScreen(
             state = RecipesState(householdName = "My Household", body = RecipesState.Body.Empty(householdId = "household")),
+            mainTabs = MainTab.entries,
             callbacks = PreviewCallbacks,
         )
     }
@@ -535,6 +540,7 @@ private fun RecipesScreenNoResultsPreview() {
                 categoryFilter = RecipeCategory.Sweet,
                 body = RecipesState.Body.Content(householdId = "household", recipes = emptyList()),
             ),
+            mainTabs = MainTab.entries,
             callbacks = PreviewCallbacks,
         )
     }

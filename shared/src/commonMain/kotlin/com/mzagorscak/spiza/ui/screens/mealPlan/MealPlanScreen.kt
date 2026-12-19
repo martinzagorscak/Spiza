@@ -48,6 +48,7 @@ private const val ERROR_LOTTIE_PATH = "files/lottie_error.json"
 @Composable
 fun MealPlanScreen(
     state: MealPlanState,
+    mainTabs: List<MainTab>,
     callbacks: MealPlanScreenCallbacks,
     modifier: Modifier = Modifier,
 ) {
@@ -79,6 +80,7 @@ fun MealPlanScreen(
         },
         bottomBar = {
             MainBottomBar(
+                tabs = mainTabs,
                 selectedTab = MainTab.MealPlan,
                 onTabClick = callbacks.onTabClick,
             )
@@ -242,6 +244,7 @@ private fun MealPlanScreenPreviewLightMode() {
     TheAppTheme {
         MealPlanScreen(
             state = PreviewContentState,
+            mainTabs = MainTab.entries,
             callbacks = PreviewCallbacks,
         )
     }
@@ -253,6 +256,7 @@ private fun MealPlanScreenPreviewDarkMode() {
     TheAppTheme(darkTheme = true) {
         MealPlanScreen(
             state = PreviewContentState,
+            mainTabs = MainTab.entries,
             callbacks = PreviewCallbacks,
         )
     }
@@ -266,6 +270,7 @@ private fun MealPlanScreenNoRecipesPreview() {
             state = PreviewContentState.copy(
                 body = (PreviewContentState.body as MealPlanState.Body.Content).copy(recipes = emptyList()),
             ),
+            mainTabs = MainTab.entries,
             callbacks = PreviewCallbacks,
         )
     }

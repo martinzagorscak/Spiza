@@ -49,6 +49,7 @@ val viewModelModule = module {
             getCurrentAppLanguage = get(),
             getCurrentUserProfile = get(),
             getOnboardingCompleted = get(),
+            getFeatureFlags = get(),
             crashLogger = get(),
         )
     }

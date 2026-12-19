@@ -3,6 +3,7 @@ package com.mzagorscak.spiza.ui.screens.common
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
+import com.mzagorscak.spiza.domain.model.FeatureFlags
 import com.mzagorscak.spiza.ui.components.BottomNavigationBar
 import com.mzagorscak.spiza.ui.components.BottomNavigationBarItem
 import com.mzagorscak.spiza.ui.components.animatable.animatedicons.rememberAnimatedLoyaltyCardPainter
@@ -19,14 +20,26 @@ import spiza.shared.generated.resources.bottom_navigation_shopping_list
 
 enum class MainTab { ShoppingList, LoyaltyCards, Recipes, MealPlan }
 
+/** The tabs to show for [featureFlags]; while they are unknown (null) only the tabs that are always available. */
+fun mainTabs(featureFlags: FeatureFlags?): List<MainTab> =
+    MainTab.entries.filter { tab ->
+        when (tab) {
+            MainTab.ShoppingList, MainTab.LoyaltyCards -> true
+            MainTab.Recipes -> featureFlags?.isRecipesEnabled == true
+            MainTab.MealPlan -> featureFlags?.isMealPlanEnabled == true
+        }
+    }
+
+/** [tabs] are the tabs to show (see [mainTabs]), in their display order. */
 @Composable
 fun MainBottomBar(
+    tabs: List<MainTab>,
     selectedTab: MainTab,
     onTabClick: (MainTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BottomNavigationBar(
-        items = MainTab.entries.map { tab ->
+        items = tabs.map { tab ->
             val isSelected = tab == selectedTab
             BottomNavigationBarItem(
                 icon = tab.icon(isSelected = isSelected),
