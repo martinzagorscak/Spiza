@@ -8,6 +8,7 @@ import com.mzagorscak.spiza.data.local.RoomLocalDataCleaner
 import com.mzagorscak.spiza.data.local.SpizaDatabase
 import com.mzagorscak.spiza.data.loyaltyCard.LoyaltyCardRepositoryImpl
 import com.mzagorscak.spiza.data.loyaltyCard.local.LoyaltyCardDao
+import com.mzagorscak.spiza.data.mealPlan.MealPlanRepositoryImpl
 import com.mzagorscak.spiza.data.onboarding.OnboardingRepositoryImpl
 import com.mzagorscak.spiza.data.recipe.RecipeRepositoryImpl
 import com.mzagorscak.spiza.data.repository.PermissionRepositoryImpl
@@ -23,6 +24,7 @@ import com.mzagorscak.spiza.domain.repository.AppShortcutsRepository
 import com.mzagorscak.spiza.domain.repository.AppUpdateRepository
 import com.mzagorscak.spiza.domain.repository.HouseholdRepository
 import com.mzagorscak.spiza.domain.repository.LoyaltyCardRepository
+import com.mzagorscak.spiza.domain.repository.MealPlanRepository
 import com.mzagorscak.spiza.domain.repository.OnboardingRepository
 import com.mzagorscak.spiza.domain.repository.PermissionRepository
 import com.mzagorscak.spiza.domain.repository.RecipeRepository
@@ -61,6 +63,14 @@ val dataModule =
                 authService = get(),
                 constraintsManager = get(),
                 applicationScope = get(),
+                crashLogger = get(),
+            )
+        }
+        single<MealPlanRepository> {
+            MealPlanRepositoryImpl(
+                dataSource = get(),
+                authService = get(),
+                constraintsManager = get(),
                 crashLogger = get(),
             )
         }
