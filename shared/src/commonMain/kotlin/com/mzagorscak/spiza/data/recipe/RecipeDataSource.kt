@@ -39,6 +39,7 @@ interface RecipeDataSource {
         category: String,
     )
 
+    /** Deletes the recipe and its meal plan entries (`MealPlanFields`) in one batch. */
     suspend fun deleteRecipe(
         householdId: String,
         recipeId: String,

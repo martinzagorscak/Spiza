@@ -10,6 +10,7 @@ import com.mzagorscak.spiza.crash.withOperation
 import com.mzagorscak.spiza.data.dataCall
 import com.mzagorscak.spiza.data.household.model.ArticleItemDto
 import com.mzagorscak.spiza.data.household.model.HouseholdDto
+import com.mzagorscak.spiza.data.mealPlan.MealPlanFields
 import com.mzagorscak.spiza.data.recipe.RecipeFields
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -28,6 +29,8 @@ class FirestoreHouseholdDataSource(
     private fun items(householdId: String) = households.document(householdId).collection(HouseholdFields.ITEMS)
 
     private fun recipes(householdId: String) = households.document(householdId).collection(RecipeFields.RECIPES)
+
+    private fun mealPlan(householdId: String) = households.document(householdId).collection(MealPlanFields.MEAL_PLAN)
 
     // A document missing required fields is skipped instead of failing the whole snapshot, but logged so it is noticed.
     private fun <T : Any> List<DocumentSnapshot>.mapValid(
@@ -122,13 +125,16 @@ class FirestoreHouseholdDataSource(
         }
     }
 
-    // Firestore does not delete subcollections, so the items and recipes go in the same batch as the household
-    // (a batch allows 500 writes, far above the 100 items + 100 recipes + 1 household that ConstraintsManager allows).
+    // Firestore does not delete subcollections, so the items, recipes and meal plan go in the same batch as the household
+    // (a batch allows 500 writes, above the 100 items + 100 recipes + 105 meal plan entries (the two shown weeks and one kept past
+    // week, 5 per day) + 1 household that ConstraintsManager allows; older entries are deleted whenever the plan is opened).
     override suspend fun deleteHousehold(householdId: String) {
         val batch = firestore.batch()
         dataCall("query households/$householdId/items") { items(householdId).get().await().documents }
             .forEach { batch.delete(it.reference) }
         dataCall("query households/$householdId/recipes") { recipes(householdId).get().await().documents }
+            .forEach { batch.delete(it.reference) }
+        dataCall("query households/$householdId/mealPlan") { mealPlan(householdId).get().await().documents }
             .forEach { batch.delete(it.reference) }
         dataCall("batch delete household $householdId") {
             batch.delete(households.document(householdId)).commit().await()

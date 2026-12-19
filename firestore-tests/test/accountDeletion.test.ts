@@ -15,7 +15,19 @@ import {
   type WriteBatch,
 } from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { asUser, createTestEnvironment, household, item, JOIN_KEY, MEMBER, OWNER, recipe, seed, STRANGER } from "./setup";
+import {
+  asUser,
+  createTestEnvironment,
+  household,
+  item,
+  JOIN_KEY,
+  mealPlanEntry,
+  MEMBER,
+  OWNER,
+  recipe,
+  seed,
+  STRANGER,
+} from "./setup";
 
 let env: RulesTestEnvironment;
 
@@ -38,10 +50,12 @@ const JOINED_ID = "household-joined";
 const ADDED_ID = "household-added";
 const SECOND_JOIN_KEY = "4f7c1f0e-0000-4000-8000-000000000002";
 
-// ConstraintsManager limits (client-side): HOUSEHOLDS_PER_USER, ITEMS_PER_HOUSEHOLD and RECIPES_PER_HOUSEHOLD.
+// ConstraintsManager limits (client-side): HOUSEHOLDS_PER_USER, ITEMS_PER_HOUSEHOLD, RECIPES_PER_HOUSEHOLD and
+// RECIPES_PER_MEAL_PLAN_DAY times the 21 days the plan keeps (two shown weeks and one past week of slack).
 const MAX_HOUSEHOLDS = 3;
 const MAX_ITEMS = 100;
 const MAX_RECIPES = 100;
+const MAX_MEAL_PLAN_ENTRIES = 5 * 21;
 
 type AddWrites = (batch: WriteBatch) => void;
 
@@ -71,16 +85,18 @@ async function prepareAccountDeletion(db: Firestore, uid: string): Promise<Accou
 }
 
 /**
- * Like the client: one owned household after another, each read and deleted with its items and recipes in its own batch.
+ * Like the client: one owned household after another, each read and deleted with its items, recipes and meal plan in its own batch.
  * [extra] adds writes to every household's batch before it is committed.
  */
 async function deleteOwnedHouseholds(db: Firestore, owned: DocumentReference[], extra: AddWrites = () => {}): Promise<void> {
   for (const household of owned) {
     const items = await assertSucceeds(getDocs(collection(db, "households", household.id, "items")));
     const recipes = await assertSucceeds(getDocs(collection(db, "households", household.id, "recipes")));
+    const mealPlan = await assertSucceeds(getDocs(collection(db, "households", household.id, "mealPlan")));
     const batch = writeBatch(db);
     items.docs.forEach((it) => batch.delete(it.ref));
     recipes.docs.forEach((it) => batch.delete(it.ref));
+    mealPlan.docs.forEach((it) => batch.delete(it.ref));
     batch.delete(household);
     extra(batch);
     await batch.commit();
@@ -116,7 +132,7 @@ async function allPaths(): Promise<string[]> {
       for (const it of (await getDocs(collection(admin, name))).docs) {
         paths.push(it.ref.path);
         if (name === "households") {
-          for (const subcollection of ["items", "recipes"]) {
+          for (const subcollection of ["items", "recipes", "mealPlan"]) {
             (await getDocs(collection(admin, "households", it.id, subcollection))).docs.forEach((child) =>
               paths.push(child.ref.path),
             );
@@ -135,9 +151,11 @@ describe("account deletion: a batch per owned household, then a final batch", ()
       await setDoc(doc(db, "households", OWNED_ID, "items", "item-1"), item({ text: "Milk" }));
       await setDoc(doc(db, "households", OWNED_ID, "items", "item-2"), item({ text: "Bread", isChecked: true, position: 2048 }));
       await setDoc(doc(db, "households", OWNED_ID, "recipes", "recipe-1"), recipe());
+      await setDoc(doc(db, "households", OWNED_ID, "mealPlan", "entry-1"), mealPlanEntry());
       await setDoc(doc(db, "households", JOINED_ID), household({ ownerId: OWNER, joinedMembers: [OWNER, MEMBER] }));
       await setDoc(doc(db, "households", JOINED_ID, "items", "item-1"), item());
       await setDoc(doc(db, "households", JOINED_ID, "recipes", "recipe-1"), recipe({ name: "Gulaš" }));
+      await setDoc(doc(db, "households", JOINED_ID, "mealPlan", "entry-1"), mealPlanEntry());
       await setDoc(doc(db, "joinKeys", JOIN_KEY), { userId: MEMBER });
       await setDoc(doc(db, "joinKeys", SECOND_JOIN_KEY), { userId: MEMBER });
       await setDoc(doc(db, "users", MEMBER), { name: "Ana", email: "ana@example.com" });
@@ -148,10 +166,11 @@ describe("account deletion: a batch per owned household, then a final batch", ()
   it("deletes everything the user owns and leaves the other households", async () => {
     await assertSucceeds(deleteAccount(asUser(env, MEMBER), MEMBER));
 
-    // Nothing of the user is left; the other member's household, its items, recipes and profile still exist without them.
+    // Nothing of the user is left; the other member's household, its items, recipes, meal plan and profile still exist without them.
     expect(await allPaths()).toEqual([
       `households/${JOINED_ID}`,
       `households/${JOINED_ID}/items/item-1`,
+      `households/${JOINED_ID}/mealPlan/entry-1`,
       `households/${JOINED_ID}/recipes/recipe-1`,
       `users/${OWNER}`,
     ]);
@@ -161,9 +180,9 @@ describe("account deletion: a batch per owned household, then a final batch", ()
   });
 
   // Worst case the app allows (and a bit more: membership of other households on top of the owned maximum, which a race
-  // between two devices could produce). Together far above the 500 writes of one batch; proves that each household's 201
-  // writes and the item and recipe rules' get() of the parent fit in its own batch.
-  it("deletes the maximum number of owned households with their items and recipes", async () => {
+  // between two devices could produce). Together far above the 500 writes of one batch; proves that each household's 306
+  // writes and the item, recipe and meal plan rules' get() of the parent fit in its own batch.
+  it("deletes the maximum number of owned households with their items, recipes and meal plan", async () => {
     await seed(env, async (db) => {
       for (let h = 0; h < MAX_HOUSEHOLDS; h++) {
         const id = `max-household-${h}`;
@@ -174,6 +193,9 @@ describe("account deletion: a batch per owned household, then a final batch", ()
         }
         for (let r = 0; r < MAX_RECIPES; r++) {
           batch.set(doc(db, "households", id, "recipes", `recipe-${r}`), recipe({ name: `Recipe ${r}` }));
+        }
+        for (let e = 0; e < MAX_MEAL_PLAN_ENTRIES; e++) {
+          batch.set(doc(db, "households", id, "mealPlan", `entry-${e}`), mealPlanEntry({ recipeId: `recipe-${e}` }));
         }
         await batch.commit();
       }
@@ -194,7 +216,7 @@ describe("account deletion: a batch per owned household, then a final batch", ()
     const strangers = before.filter(
       (path) => path.includes("max-household") || path.includes("stranger-key") || path === `users/${STRANGER}`,
     );
-    expect(strangers.length).toBe(MAX_HOUSEHOLDS * (MAX_ITEMS + MAX_RECIPES + 1) + 3);
+    expect(strangers.length).toBe(MAX_HOUSEHOLDS * (MAX_ITEMS + MAX_RECIPES + MAX_MEAL_PLAN_ENTRIES + 1) + 3);
     expect(after).toEqual(before.filter((path) => strangers.includes(path) === false));
     await seed(env, async (admin) => {
       for (const id of ["stranger-other", "stranger-other-2"]) {
@@ -210,6 +232,7 @@ describe("account deletion: a batch per owned household, then a final batch", ()
     ["deleting a household the user does not own", (db) => (batch) => batch.delete(doc(db, "households", JOINED_ID))],
     ["deleting an item of a household the user is not a member of", (db) => (batch) => batch.delete(doc(db, "households", "foreign", "items", "item-1"))],
     ["deleting a recipe of a household the user is not a member of", (db) => (batch) => batch.delete(doc(db, "households", "foreign", "recipes", "recipe-1"))],
+    ["deleting a meal plan entry of a household the user is not a member of", (db) => (batch) => batch.delete(doc(db, "households", "foreign", "mealPlan", "entry-1"))],
   ];
 
   // The owned households are already deleted by then, but the account itself (profile, join keys, memberships) is intact.
@@ -218,6 +241,7 @@ describe("account deletion: a batch per owned household, then a final batch", ()
       await setDoc(doc(db, "households", "foreign"), household({ ownerId: OWNER, joinedMembers: [OWNER] }));
       await setDoc(doc(db, "households", "foreign", "items", "item-1"), item());
       await setDoc(doc(db, "households", "foreign", "recipes", "recipe-1"), recipe());
+      await setDoc(doc(db, "households", "foreign", "mealPlan", "entry-1"), mealPlanEntry());
     });
     const before = await allPaths();
     const db = asUser(env, MEMBER);
@@ -238,6 +262,7 @@ describe("account deletion: a batch per owned household, then a final batch", ()
       await setDoc(doc(db, "households", "foreign"), household({ ownerId: OWNER, joinedMembers: [OWNER] }));
       await setDoc(doc(db, "households", "foreign", "items", "item-1"), item());
       await setDoc(doc(db, "households", "foreign", "recipes", "recipe-1"), recipe());
+      await setDoc(doc(db, "households", "foreign", "mealPlan", "entry-1"), mealPlanEntry());
     });
     const before = await allPaths();
     const db = asUser(env, MEMBER);

@@ -54,12 +54,14 @@ class IosRecipeDataSource(
         bridge.updateRecipe(householdId, recipeId, name, link, note, category, it)
     }
 
+    // The bridge queries the recipe's meal plan entries and deletes them with the recipe in one batch, in one Swift call.
     override suspend fun deleteRecipe(
         householdId: String,
         recipeId: String,
-    ) = write(operation = "delete households/$householdId/recipes/$recipeId") {
-        bridge.deleteRecipe(householdId, recipeId, it)
-    }
+    ) = write(
+        operation = "query households/$householdId/mealPlan where recipeId == $recipeId " +
+            "+ batch delete recipe $recipeId of household $householdId with its meal plan entries",
+    ) { bridge.deleteRecipe(householdId, recipeId, it) }
 
     private suspend fun write(
         operation: String,

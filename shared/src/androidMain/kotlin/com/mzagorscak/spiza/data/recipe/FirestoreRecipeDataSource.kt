@@ -6,6 +6,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.mzagorscak.spiza.crash.CrashLogger
 import com.mzagorscak.spiza.data.dataCall
 import com.mzagorscak.spiza.data.household.HouseholdFields
+import com.mzagorscak.spiza.data.mealPlan.MealPlanFields
 import com.mzagorscak.spiza.data.recipe.model.RecipeDto
 import kotlinx.coroutines.tasks.await
 
@@ -18,6 +19,12 @@ class FirestoreRecipeDataSource(
             .collection(HouseholdFields.COLLECTION_HOUSEHOLDS)
             .document(householdId)
             .collection(RecipeFields.RECIPES)
+
+    private fun mealPlan(householdId: String): CollectionReference =
+        firestore
+            .collection(HouseholdFields.COLLECTION_HOUSEHOLDS)
+            .document(householdId)
+            .collection(MealPlanFields.MEAL_PLAN)
 
     // Default source on purpose: online it reads the server, offline it falls back to the cache (including
     // pending local writes) instead of failing, so the list still shows what the user just added.
@@ -75,12 +82,23 @@ class FirestoreRecipeDataSource(
         }
     }
 
+    // The recipe's meal plan entries (on any date) go in the same batch, so the plan never refers to a deleted recipe.
     override suspend fun deleteRecipe(
         householdId: String,
         recipeId: String,
     ) {
-        dataCall("delete households/$householdId/recipes/$recipeId") {
-            recipes(householdId).document(recipeId).delete().await()
+        val plannedEntries =
+            dataCall("query households/$householdId/mealPlan where recipeId == $recipeId") {
+                mealPlan(householdId)
+                    .whereEqualTo(MealPlanFields.RECIPE_ID, recipeId)
+                    .get()
+                    .await()
+                    .documents
+            }
+        val batch = firestore.batch()
+        plannedEntries.forEach { batch.delete(it.reference) }
+        dataCall("batch delete recipe $recipeId of household $householdId with its meal plan entries") {
+            batch.delete(recipes(householdId).document(recipeId)).commit().await()
         }
     }
 }

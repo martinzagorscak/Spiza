@@ -27,6 +27,10 @@ final class SwiftHouseholdBridge: NSObject, IosHouseholdBridge {
         households.document(householdId).collection(RecipeFields.shared.RECIPES)
     }
 
+    private func mealPlan(_ householdId: String) -> CollectionReference {
+        households.document(householdId).collection(MealPlanFields.shared.MEAL_PLAN)
+    }
+
     private func ownJoinKeys(_ userId: String) -> Query {
         joinKeys.whereField(HouseholdFields.shared.USER_ID, isEqualTo: userId)
     }
@@ -111,8 +115,9 @@ final class SwiftHouseholdBridge: NSObject, IosHouseholdBridge {
             ], completion: completion(onComplete))
     }
 
-    // Firestore does not delete subcollections, so the items and recipes go in the same batch as the household
-    // (a batch allows 500 writes, far above the 100 items + 100 recipes + 1 household that ConstraintsManager allows).
+    // Firestore does not delete subcollections, so the items, recipes and meal plan go in the same batch as the household
+    // (a batch allows 500 writes, above the 100 items + 100 recipes + 105 meal plan entries (the two shown weeks and one kept past
+    // week, 5 per day) + 1 household that ConstraintsManager allows; older entries are deleted whenever the plan is opened).
     func deleteHousehold(householdId: String, onComplete: @escaping (BridgeError?) -> Void) {
         items(householdId).getDocuments { itemSnapshot, error in
             if let error = error {
@@ -126,11 +131,19 @@ final class SwiftHouseholdBridge: NSObject, IosHouseholdBridge {
                     return
                 }
 
-                let batch = Firestore.firestore().batch()
-                itemSnapshot?.documents.forEach { batch.deleteDocument($0.reference) }
-                recipeSnapshot?.documents.forEach { batch.deleteDocument($0.reference) }
-                batch.deleteDocument(self.households.document(householdId))
-                batch.commit(completion: self.completion(onComplete))
+                self.mealPlan(householdId).getDocuments { mealPlanSnapshot, error in
+                    if let error = error {
+                        onComplete(error.toBridgeError())
+                        return
+                    }
+
+                    let batch = Firestore.firestore().batch()
+                    itemSnapshot?.documents.forEach { batch.deleteDocument($0.reference) }
+                    recipeSnapshot?.documents.forEach { batch.deleteDocument($0.reference) }
+                    mealPlanSnapshot?.documents.forEach { batch.deleteDocument($0.reference) }
+                    batch.deleteDocument(self.households.document(householdId))
+                    batch.commit(completion: self.completion(onComplete))
+                }
             }
         }
     }

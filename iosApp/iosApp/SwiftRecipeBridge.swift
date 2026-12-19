@@ -10,6 +10,13 @@ final class SwiftRecipeBridge: NSObject, IosRecipeBridge {
             .collection(RecipeFields.shared.RECIPES)
     }
 
+    private func mealPlan(_ householdId: String) -> CollectionReference {
+        Firestore.firestore()
+            .collection(HouseholdFields.shared.COLLECTION_HOUSEHOLDS)
+            .document(householdId)
+            .collection(MealPlanFields.shared.MEAL_PLAN)
+    }
+
     // Default source on purpose: online it reads the server, offline it falls back to the cache (including
     // pending local writes) instead of failing. Malformed documents are filtered and logged in Kotlin (IosRecipeDataSource).
     func getRecipes(householdId: String, onComplete: @escaping ([IosRecipeDocument], BridgeError?) -> Void) {
@@ -68,10 +75,24 @@ final class SwiftRecipeBridge: NSObject, IosRecipeBridge {
         }
     }
 
+    // Same as FirestoreRecipeDataSource: the recipe's meal plan entries (on any date) go in the same batch, so the plan never
+    // refers to a deleted recipe.
     func deleteRecipe(householdId: String, recipeId: String, onComplete: @escaping (BridgeError?) -> Void) {
-        recipes(householdId).document(recipeId).delete { error in
-            onComplete(error?.toBridgeError())
-        }
+        mealPlan(householdId)
+            .whereField(MealPlanFields.shared.RECIPE_ID, isEqualTo: recipeId)
+            .getDocuments { snapshot, error in
+                if let error = error {
+                    onComplete(error.toBridgeError())
+                    return
+                }
+
+                let batch = Firestore.firestore().batch()
+                snapshot?.documents.forEach { batch.deleteDocument($0.reference) }
+                batch.deleteDocument(self.recipes(householdId).document(recipeId))
+                batch.commit { error in
+                    onComplete(error?.toBridgeError())
+                }
+            }
     }
 }
 

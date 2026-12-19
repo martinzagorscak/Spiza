@@ -17,7 +17,8 @@ class IosAccountDataSource(
                 } else {
                     continuation.resumeWithException(
                         error.toDataException().withOperation(
-                            "query joinKeys, households, items, recipes of user $userId + batch delete owned households of user $userId " +
+                            "query joinKeys, households, items, recipes, mealPlan of user $userId " +
+                                "+ batch delete owned households of user $userId " +
                                 "+ batch delete account data of user $userId",
                         ),
                     )

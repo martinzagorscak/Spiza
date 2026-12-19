@@ -33,6 +33,7 @@ interface IosRecipeBridge {
         onComplete: (error: BridgeError?) -> Unit,
     )
 
+    /** Deletes the recipe and its meal plan entries (`MealPlanFields`) in one batch. */
     fun deleteRecipe(
         householdId: String,
         recipeId: String,

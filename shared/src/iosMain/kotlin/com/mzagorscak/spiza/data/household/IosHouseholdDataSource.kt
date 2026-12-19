@@ -92,7 +92,8 @@ class IosHouseholdDataSource(
 
     override suspend fun deleteHousehold(householdId: String) =
         write(
-            operation = "query households/$householdId/items, households/$householdId/recipes + batch delete household $householdId",
+            operation = "query households/$householdId/items, households/$householdId/recipes, households/$householdId/mealPlan " +
+                "+ batch delete household $householdId",
         ) { bridge.deleteHousehold(householdId, it) }
 
     override fun observeHouseholds(userId: String): Flow<List<HouseholdDto>> =
