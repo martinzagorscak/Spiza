@@ -121,7 +121,7 @@ recipes, the app remembers what you often buy, and your loyalty cards are always
 | Testing | kotlin-test, AssertK, Turbine, Room in-memory DB, Firestore emulator (rules tests), Kover |
 | Code style | ktlint |
 
-Targets: Android (minSdk 24, targetSdk 37) and iOS 18.2+.
+Targets: Android (minSdk 26, targetSdk 37) and iOS 18.2+.
 
 ## Architecture
 
