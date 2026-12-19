@@ -34,6 +34,7 @@ final class SwiftRecipeBridge: NSObject, IosRecipeBridge {
         name: String,
         link: String,
         note: String,
+        category: String,
         onComplete: @escaping (BridgeError?) -> Void
     ) {
         let fields = RecipeFields.shared
@@ -41,6 +42,7 @@ final class SwiftRecipeBridge: NSObject, IosRecipeBridge {
             fields.NAME: name,
             fields.LINK: link,
             fields.NOTE: note,
+            fields.CATEGORY: category,
         ]) { error in
             onComplete(error?.toBridgeError())
         }
@@ -52,6 +54,7 @@ final class SwiftRecipeBridge: NSObject, IosRecipeBridge {
         name: String,
         link: String,
         note: String,
+        category: String,
         onComplete: @escaping (BridgeError?) -> Void
     ) {
         let fields = RecipeFields.shared
@@ -59,6 +62,7 @@ final class SwiftRecipeBridge: NSObject, IosRecipeBridge {
             fields.NAME: name,
             fields.LINK: link,
             fields.NOTE: note,
+            fields.CATEGORY: category,
         ]) { error in
             onComplete(error?.toBridgeError())
         }
@@ -79,7 +83,8 @@ extension QueryDocumentSnapshot {
             id: documentID,
             name: data[fields.NAME] as? String,
             link: data[fields.LINK] as? String,
-            note: data[fields.NOTE] as? String
+            note: data[fields.NOTE] as? String,
+            category: data[fields.CATEGORY] as? String
         )
     }
 }

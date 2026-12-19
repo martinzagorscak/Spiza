@@ -173,6 +173,7 @@ val viewModelModule = module {
         RecipesViewModelImpl(
             observeHouseholdSelection = get(),
             getRecipes = get(),
+            filterRecipes = get(),
             crashLogger = get(),
         )
     }
@@ -191,6 +192,7 @@ val viewModelModule = module {
             getRecipeLimits = get(),
             getRecipe = get(),
             validateRecipe = get(),
+            canSaveRecipe = get(),
             addRecipe = get(),
             updateRecipe = get(),
             deleteRecipe = get(),

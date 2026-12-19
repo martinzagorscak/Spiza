@@ -635,6 +635,11 @@ private fun AppNavDisplay(
                                         performHapticFeedback(hapticFeedback)
                                         viewModel.onRetry()
                                     },
+                                    onQueryChange = viewModel::onQueryChange,
+                                    onCategoryFilterChange = { category ->
+                                        performHapticFeedback(hapticFeedback)
+                                        viewModel.onCategoryFilterChange(category)
+                                    },
                                     onRecipeClick = { householdId, recipeId ->
                                         performHapticFeedback(hapticFeedback)
                                         backStack.add(Route.RecipeDetails(householdId = householdId, recipeId = recipeId))
@@ -705,6 +710,10 @@ private fun AppNavDisplay(
                                     onNameChange = viewModel::onNameChange,
                                     onLinkChange = viewModel::onLinkChange,
                                     onNoteChange = viewModel::onNoteChange,
+                                    onCategoryChange = { category ->
+                                        performHapticFeedback(hapticFeedback)
+                                        viewModel.onCategoryChange(category)
+                                    },
                                     onSaveClick = {
                                         performHapticFeedback(hapticFeedback)
                                         viewModel.onSaveClick()

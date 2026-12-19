@@ -3,6 +3,7 @@ package com.mzagorscak.spiza.fakes
 import com.mzagorscak.spiza.crash.DataException
 import com.mzagorscak.spiza.data.recipe.RecipeDataSource
 import com.mzagorscak.spiza.data.recipe.model.RecipeDto
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 
 /**
@@ -22,6 +23,9 @@ class FakeRecipeDataSource : RecipeDataSource {
     /** Writes never complete, like Firestore writes while offline (they wait for a server acknowledgement). */
     var neverAcknowledgeWrites = false
 
+    /** When set, writes wait for it after recording the attempt, like a slow server acknowledgement; then [writeFailure] applies. */
+    var writeGate: CompletableDeferred<Unit>? = null
+
     /** The household id of every [getRecipes] call. */
     val readHouseholdIds = mutableListOf<String>()
 
@@ -31,6 +35,7 @@ class FakeRecipeDataSource : RecipeDataSource {
         val name: String,
         val link: String,
         val note: String,
+        val category: String,
     )
 
     val addedRecipes = mutableListOf<WrittenRecipe>()
@@ -42,6 +47,7 @@ class FakeRecipeDataSource : RecipeDataSource {
     private var nextRecipeId = 0
 
     private suspend fun write() {
+        writeGate?.await()
         writeFailure?.let { throw it }
         if (neverAcknowledgeWrites) awaitCancellation()
     }
@@ -60,10 +66,13 @@ class FakeRecipeDataSource : RecipeDataSource {
         name: String,
         link: String,
         note: String,
+        category: String,
     ) {
-        addedRecipes += WrittenRecipe(householdId = householdId, recipeId = recipeId, name = name, link = link, note = note)
+        addedRecipes +=
+            WrittenRecipe(householdId = householdId, recipeId = recipeId, name = name, link = link, note = note, category = category)
         write()
-        recipes[householdId] = recipes[householdId].orEmpty() + RecipeDto(id = recipeId, name = name, link = link, note = note)
+        recipes[householdId] =
+            recipes[householdId].orEmpty() + RecipeDto(id = recipeId, name = name, link = link, note = note, category = category)
     }
 
     // Like Firestore `update()`, which fails with NOT_FOUND when the document does not exist.
@@ -73,15 +82,19 @@ class FakeRecipeDataSource : RecipeDataSource {
         name: String,
         link: String,
         note: String,
+        category: String,
     ) {
-        updatedRecipes += WrittenRecipe(householdId = householdId, recipeId = recipeId, name = name, link = link, note = note)
+        updatedRecipes +=
+            WrittenRecipe(householdId = householdId, recipeId = recipeId, name = name, link = link, note = note, category = category)
         write()
         val stored = recipes[householdId].orEmpty()
         if (stored.none { it.id == recipeId }) {
             throw DataException(DataException.Reason.NotFound, "update households/$householdId/recipes/$recipeId")
         }
         recipes[householdId] =
-            stored.map { if (it.id == recipeId) RecipeDto(id = recipeId, name = name, link = link, note = note) else it }
+            stored.map {
+                if (it.id == recipeId) RecipeDto(id = recipeId, name = name, link = link, note = note, category = category) else it
+            }
     }
 
     override suspend fun deleteRecipe(

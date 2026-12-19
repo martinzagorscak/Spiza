@@ -30,6 +30,9 @@ class FakeRecipeRepository : RecipeRepository {
     /** Writes never complete, like a write that is still waiting for the server. */
     var neverCompleteWrites = false
 
+    /** When set, writes wait for it after recording the attempt, like a slow write; then [writeFailure] applies. */
+    var writeGate: CompletableDeferred<Unit>? = null
+
     /** Household id of every [getRecipes] call. */
     val getRecipesRequests = mutableListOf<String>()
 
@@ -78,7 +81,7 @@ class FakeRecipeRepository : RecipeRepository {
         write()
         addResult?.let { return it }
         val recipeId = "recipe-new-${++nextRecipeId}"
-        recipes += Recipe(id = recipeId, name = draft.name, link = draft.link, note = draft.note)
+        recipes += Recipe(id = recipeId, name = draft.name, link = draft.link, note = draft.note, category = draft.category)
         return AddRecipeResult.Added(recipeId = recipeId)
     }
 
@@ -92,7 +95,7 @@ class FakeRecipeRepository : RecipeRepository {
         write()
         val index = recipes.indexOfFirst { it.id == recipeId }
         if (index == -1) return UpdateRecipeResult.NotFound
-        recipes[index] = Recipe(id = recipeId, name = draft.name, link = draft.link, note = draft.note)
+        recipes[index] = Recipe(id = recipeId, name = draft.name, link = draft.link, note = draft.note, category = draft.category)
         return UpdateRecipeResult.Updated
     }
 
@@ -111,6 +114,7 @@ class FakeRecipeRepository : RecipeRepository {
     }
 
     private suspend fun write() {
+        writeGate?.await()
         writeFailure?.let { throw it }
         if (neverCompleteWrites) awaitCancellation()
     }

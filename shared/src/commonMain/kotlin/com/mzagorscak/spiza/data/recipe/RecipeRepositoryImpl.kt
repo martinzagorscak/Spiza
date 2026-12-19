@@ -1,10 +1,15 @@
 package com.mzagorscak.spiza.data.recipe
 
 import com.mzagorscak.spiza.auth.AuthService
+import com.mzagorscak.spiza.coroutines.ApplicationScope
 import com.mzagorscak.spiza.crash.CrashLogger
 import com.mzagorscak.spiza.crash.DataException
 import com.mzagorscak.spiza.crash.dataErrorReason
+import com.mzagorscak.spiza.crash.recordError
+import com.mzagorscak.spiza.data.recipe.model.RecipeDto
+import com.mzagorscak.spiza.data.recipe.model.hasUnknownCategory
 import com.mzagorscak.spiza.data.recipe.model.toDomain
+import com.mzagorscak.spiza.data.recipe.model.toFieldValue
 import com.mzagorscak.spiza.domain.constraints.ConstraintsManager
 import com.mzagorscak.spiza.domain.model.AddRecipeResult
 import com.mzagorscak.spiza.domain.model.Recipe
@@ -12,6 +17,8 @@ import com.mzagorscak.spiza.domain.model.RecipeDraft
 import com.mzagorscak.spiza.domain.model.UpdateRecipeResult
 import com.mzagorscak.spiza.domain.repository.RecipeRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -23,6 +30,7 @@ internal class RecipeRepositoryImpl(
     private val dataSource: RecipeDataSource,
     private val authService: AuthService,
     private val constraintsManager: ConstraintsManager,
+    private val applicationScope: ApplicationScope,
     private val crashLogger: CrashLogger,
 ) : RecipeRepository {
     override suspend fun getRecipes(householdId: String): List<Recipe> {
@@ -30,7 +38,7 @@ internal class RecipeRepositoryImpl(
             ?: recordNonAuthenticatedError(message = "User tried to get recipes of household $householdId")
                 .let { return emptyList() }
 
-        return dataSource.getRecipes(householdId).map { it.toDomain() }
+        return dataSource.getRecipes(householdId).map { it.toDomain(householdId) }
     }
 
     // There is no single-document read: the list comes from the Firestore cache when it is fresh, so it is cheap.
@@ -42,10 +50,59 @@ internal class RecipeRepositoryImpl(
             ?: recordNonAuthenticatedError(message = "User tried to get recipe $recipeId of household $householdId")
                 .let { return null }
 
-        return dataSource.getRecipes(householdId).firstOrNull { it.id == recipeId }?.toDomain()
+        return dataSource.getRecipes(householdId).firstOrNull { it.id == recipeId }?.toDomain(householdId)
     }
 
+    // Writes run in the application scope: the user may leave the editor while one runs (offline it waits for
+    // WRITE_TIMEOUT_MS), and leaving must not abandon a write halfway, e.g. after the limit check but before the write.
     override suspend fun addRecipe(
+        householdId: String,
+        draft: RecipeDraft,
+    ): AddRecipeResult =
+        detached(context = "Adding a recipe to household $householdId failed after the caller left") {
+            writeNewRecipe(householdId = householdId, draft = draft)
+        }
+
+    override suspend fun updateRecipe(
+        householdId: String,
+        recipeId: String,
+        draft: RecipeDraft,
+    ): UpdateRecipeResult =
+        detached(context = "Updating recipe $recipeId of household $householdId failed after the caller left") {
+            writeRecipeUpdate(householdId = householdId, recipeId = recipeId, draft = draft)
+        }
+
+    override suspend fun deleteRecipe(
+        householdId: String,
+        recipeId: String,
+    ) = detached(context = "Deleting recipe $recipeId of household $householdId failed after the caller left") {
+        writeRecipeDeletion(householdId = householdId, recipeId = recipeId)
+    }
+
+    /**
+     * Runs [write] in [applicationScope] and waits for it. When the caller is cancelled (it left), only the wait ends and the
+     * write goes on. A failure reaches a caller that still waits, which records it (`launchSafely`); after the caller left
+     * nobody would, so it is recorded here under [context]. Recording in only one place keeps a failure from being logged twice.
+     */
+    private suspend fun <T> detached(
+        context: String,
+        write: suspend () -> T,
+    ): T {
+        val operation = applicationScope.async { write() }
+        try {
+            return operation.await()
+        } catch (cancellation: CancellationException) {
+            // The caller is still active, so the write itself was cancelled (e.g. a cancelled Play services Task): a failed
+            // write, not a caller that left. As a cancellation it would be swallowed and leave the editor saving forever.
+            if (currentCoroutineContext().isActive) throw IllegalStateException("Write was cancelled", cancellation)
+            operation.invokeOnCompletion { error ->
+                if (error != null && error !is CancellationException) crashLogger.recordError(context = context, error = error)
+            }
+            throw cancellation
+        }
+    }
+
+    private suspend fun writeNewRecipe(
         householdId: String,
         draft: RecipeDraft,
     ): AddRecipeResult {
@@ -71,6 +128,7 @@ internal class RecipeRepositoryImpl(
                 name = draft.name,
                 link = draft.link.orEmpty(),
                 note = draft.note.orEmpty(),
+                category = draft.category.toFieldValue(),
             )
         }
             ?: crashLogger.logWarning(
@@ -79,7 +137,7 @@ internal class RecipeRepositoryImpl(
         return AddRecipeResult.Added(recipeId = recipeId)
     }
 
-    override suspend fun updateRecipe(
+    private suspend fun writeRecipeUpdate(
         householdId: String,
         recipeId: String,
         draft: RecipeDraft,
@@ -98,6 +156,7 @@ internal class RecipeRepositoryImpl(
                     name = draft.name,
                     link = draft.link.orEmpty(),
                     note = draft.note.orEmpty(),
+                    category = draft.category.toFieldValue(),
                 )
             }
                 ?: crashLogger.logWarning(
@@ -115,7 +174,7 @@ internal class RecipeRepositoryImpl(
     }
 
     // Deleting a missing recipe succeeds in Firestore, so a recipe another member already deleted needs no special case.
-    override suspend fun deleteRecipe(
+    private suspend fun writeRecipeDeletion(
         householdId: String,
         recipeId: String,
     ) {
@@ -130,6 +189,14 @@ internal class RecipeRepositoryImpl(
             ?: crashLogger.logWarning(
                 message = "Deleting recipe $recipeId of household $householdId timed out, it will sync when online",
             )
+    }
+
+    // An unknown category is expected from a newer app version, so it is a warning; the id is enough to find the document.
+    private fun RecipeDto.toDomain(householdId: String): Recipe {
+        if (hasUnknownCategory) {
+            crashLogger.logWarning(message = "Recipe $id of household $householdId has an unknown category, read as savory")
+        }
+        return toDomain()
     }
 
     private fun recordNonAuthenticatedError(message: String) =

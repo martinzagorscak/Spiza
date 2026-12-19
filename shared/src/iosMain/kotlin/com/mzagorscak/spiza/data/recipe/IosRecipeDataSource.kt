@@ -38,8 +38,9 @@ class IosRecipeDataSource(
         name: String,
         link: String,
         note: String,
+        category: String,
     ) = write(operation = "set households/$householdId/recipes/$recipeId") {
-        bridge.addRecipe(householdId, recipeId, name, link, note, it)
+        bridge.addRecipe(householdId, recipeId, name, link, note, category, it)
     }
 
     override suspend fun updateRecipe(
@@ -48,8 +49,9 @@ class IosRecipeDataSource(
         name: String,
         link: String,
         note: String,
+        category: String,
     ) = write(operation = "update households/$householdId/recipes/$recipeId") {
-        bridge.updateRecipe(householdId, recipeId, name, link, note, it)
+        bridge.updateRecipe(householdId, recipeId, name, link, note, category, it)
     }
 
     override suspend fun deleteRecipe(
@@ -82,5 +84,6 @@ private fun IosRecipeDocument.toRecipeDto(): RecipeDto? {
         name = name,
         link = link.orEmpty(),
         note = note.orEmpty(),
+        category = category,
     )
 }

@@ -1,6 +1,7 @@
 package com.mzagorscak.spiza.ui.screens.recipes.editor
 
 import androidx.lifecycle.ViewModel
+import com.mzagorscak.spiza.domain.model.RecipeCategory
 import com.mzagorscak.spiza.domain.model.RecipeLimits
 import com.mzagorscak.spiza.domain.model.RecipeValidationError
 import kotlinx.coroutines.flow.StateFlow
@@ -35,11 +36,15 @@ data class RecipeEditorState(
         /**
          * Field errors are shown only after the first save attempt and then follow every change.
          * [RecipeValidationError.LinkOrNoteRequired] is set on both [linkError] and [noteError].
+         * A new recipe starts as [RecipeCategory.Savory]. [canSave] means the basic fields are filled in (a name and a link or
+         * a note); the formats and lengths are checked only on save.
          */
         data class Form(
             val name: String = "",
             val link: String = "",
             val note: String = "",
+            val category: RecipeCategory = RecipeCategory.Savory,
+            val canSave: Boolean = false,
             val nameError: RecipeValidationError? = null,
             val linkError: RecipeValidationError? = null,
             val noteError: RecipeValidationError? = null,
@@ -93,9 +98,11 @@ abstract class RecipeEditorViewModel : ViewModel() {
 
     abstract fun onNoteChange(note: String)
 
+    abstract fun onCategoryChange(category: RecipeCategory)
+
     abstract fun onSaveClick()
 
-    /** Top bar back or system back: asks before discarding unsaved changes. */
+    /** Top bar back or system back: asks before discarding unsaved changes; while a save or delete runs it leaves at once. */
     abstract fun onBackClick()
 
     abstract fun onDiscardConfirm()

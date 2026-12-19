@@ -1,5 +1,6 @@
 package com.mzagorscak.spiza.ui.screens.recipes.details
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,7 +9,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -23,10 +26,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.mzagorscak.spiza.domain.model.RecipeCategory
 import com.mzagorscak.spiza.ui.components.FallbackState
 import com.mzagorscak.spiza.ui.components.IconButton
 import com.mzagorscak.spiza.ui.components.IconButtonAppearance
@@ -37,6 +43,10 @@ import com.mzagorscak.spiza.ui.components.LoadingIndicatorSize
 import com.mzagorscak.spiza.ui.components.TopBar
 import com.mzagorscak.spiza.ui.components.common.CTA
 import com.mzagorscak.spiza.ui.model.PresentableRecipeDetails
+import com.mzagorscak.spiza.ui.screens.recipes.containerColor
+import com.mzagorscak.spiza.ui.screens.recipes.contentColor
+import com.mzagorscak.spiza.ui.screens.recipes.icon
+import com.mzagorscak.spiza.ui.screens.recipes.label
 import com.mzagorscak.spiza.ui.theme.TheAppTheme
 import com.mzagorscak.spiza.ui.theme.padding200
 import com.mzagorscak.spiza.ui.theme.padding300
@@ -61,6 +71,9 @@ import spiza.shared.generated.resources.retry
 
 private const val ERROR_LOTTIE_PATH = "files/lottie_error.json"
 private const val LINK_MAX_LINES = 2
+
+private val CategoryIllustrationSize = 96.dp
+private val CategoryIconSize = 56.dp
 
 @Composable
 fun RecipeDetailsScreen(
@@ -182,6 +195,12 @@ private fun RecipeDetailsContent(
             .verticalScroll(rememberScrollState())
             .padding(vertical = padding200),
     ) {
+        CategoryIllustration(
+            category = recipe.category,
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .padding(vertical = padding300),
+        )
         recipe.link?.let { link ->
             DetailsSection(label = stringResource(Res.string.recipe_details_link_section)) {
                 Row(
@@ -232,6 +251,27 @@ private fun RecipeDetailsContent(
 }
 
 @Composable
+private fun CategoryIllustration(
+    category: RecipeCategory,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(CategoryIllustrationSize)
+            .clip(CircleShape)
+            .background(category.containerColor),
+    ) {
+        Icon(
+            painter = painterResource(category.icon),
+            contentDescription = stringResource(category.label),
+            tint = category.contentColor,
+            modifier = Modifier.size(CategoryIconSize),
+        )
+    }
+}
+
+@Composable
 private fun DetailsSection(
     label: String,
     modifier: Modifier = Modifier,
@@ -266,6 +306,7 @@ private val PreviewState =
                     label = "example.com/recipes/risotto-with-mushrooms",
                 ),
                 note = "300 g arborio rice\n1 l vegetable stock\n250 g mushrooms\n\nStir constantly and add the stock slowly.",
+                category = RecipeCategory.Savory,
             ),
         ),
     )

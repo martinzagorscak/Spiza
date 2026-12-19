@@ -35,6 +35,7 @@ object RecipeValidation {
         name: String,
         link: String,
         note: String,
+        category: RecipeCategory,
         maxNameLength: Int,
         maxLinkLength: Int,
         maxNoteLength: Int,
@@ -61,11 +62,28 @@ object RecipeValidation {
         if (trimmedLink == null && trimmedNote == null) errors += RecipeValidationError.LinkOrNoteRequired
 
         return if (errors.isEmpty()) {
-            RecipeValidationResult.Valid(draft = RecipeDraft(name = trimmedName, link = normalizedLink, note = trimmedNote))
+            RecipeValidationResult.Valid(
+                draft = RecipeDraft(
+                    name = trimmedName,
+                    link = normalizedLink,
+                    note = trimmedNote,
+                    category = category,
+                ),
+            )
         } else {
             RecipeValidationResult.Invalid(errors = errors)
         }
     }
+
+    /**
+     * The basic shape a recipe needs before saving is worth trying: a non-blank name and a non-blank link or note. Formats and
+     * lengths are left to [validate], which runs on save and marks the fields.
+     */
+    fun hasRequiredFields(
+        name: String,
+        link: String,
+        note: String,
+    ): Boolean = name.isNotBlank() && (link.isNotBlank() || note.isNotBlank())
 
     /**
      * Returns [link] with a lowercase `http`/`https` scheme (`https://` is prepended when it has none), or null when it is not

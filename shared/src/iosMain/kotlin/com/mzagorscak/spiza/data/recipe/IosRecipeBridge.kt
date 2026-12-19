@@ -19,6 +19,7 @@ interface IosRecipeBridge {
         name: String,
         link: String,
         note: String,
+        category: String,
         onComplete: (error: BridgeError?) -> Unit,
     )
 
@@ -28,6 +29,7 @@ interface IosRecipeBridge {
         name: String,
         link: String,
         note: String,
+        category: String,
         onComplete: (error: BridgeError?) -> Unit,
     )
 
@@ -47,4 +49,5 @@ data class IosRecipeDocument(
     val name: String?,
     val link: String?,
     val note: String?,
+    val category: String?,
 )

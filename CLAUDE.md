@@ -30,6 +30,7 @@ shared/src/
   commonMain/kotlin/com/mzagorscak/spiza/
     auth/              AuthService interface
     crash/             CrashLogger interface (Crashlytics on both platforms)
+    coroutines/        ApplicationScope (app-lifetime scope for writes that must outlive a screen)
     data/<feature>/    RepositoryImpl, DataSource interfaces, local (Room DAO), model (DTO/Entity + mappers)
     data/local/        SpizaDatabase (shared Room DB for all features), builder, migrations
     data/di/           dataModule (Koin)

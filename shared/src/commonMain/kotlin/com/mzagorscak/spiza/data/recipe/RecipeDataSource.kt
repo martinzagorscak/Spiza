@@ -16,21 +16,27 @@ interface RecipeDataSource {
      */
     fun newRecipeId(householdId: String): String
 
-    /** Creates the recipe [recipeId] from [newRecipeId]. An empty [link] / [note] means "none". */
+    /**
+     * Creates the recipe [recipeId] from [newRecipeId]. An empty [link] / [note] means "none"; [category] is one of the
+     * `RecipeFields.CATEGORY_*` values.
+     */
     suspend fun addRecipe(
         householdId: String,
         recipeId: String,
         name: String,
         link: String,
         note: String,
+        category: String,
     )
 
+    /** Writes every field, so a recipe stored before categories existed gets its [category] (a `RecipeFields.CATEGORY_*` value). */
     suspend fun updateRecipe(
         householdId: String,
         recipeId: String,
         name: String,
         link: String,
         note: String,
+        category: String,
     )
 
     suspend fun deleteRecipe(
@@ -45,4 +51,9 @@ object RecipeFields {
     const val NAME = "name"
     const val LINK = "link"
     const val NOTE = "note"
+
+    // Recipes stored before categories existed have no category; the app reads them as savory.
+    const val CATEGORY = "category"
+    const val CATEGORY_SAVORY = "savory"
+    const val CATEGORY_SWEET = "sweet"
 }

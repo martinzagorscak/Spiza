@@ -232,4 +232,12 @@
     <string name="recipe_editor_discard_dialog_description">Izmjene ovog recepta neće biti spremljene.</string>
     <string name="recipe_editor_discard">Odbaci</string>
     <string name="recipe_editor_keep_editing">Nastavi uređivati</string>
+    <string name="recipe_category_savory">Slano</string>
+    <string name="recipe_category_sweet">Slatko</string>
+    <string name="recipes_filter_all">Sve</string>
+    <string name="recipes_search_placeholder">Pretraži recepte</string>
+    <string name="recipes_search_clear">Očisti pretragu</string>
+    <string name="recipes_no_results_title">Nema odgovarajućih recepata</string>
+    <string name="recipes_no_results_description">Pokušaj s drugim nazivom ili kategorijom.</string>
+    <string name="recipe_editor_category_label">Kategorija</string>
 </resources>

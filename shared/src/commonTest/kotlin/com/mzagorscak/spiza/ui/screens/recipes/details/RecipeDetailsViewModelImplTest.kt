@@ -8,6 +8,7 @@ import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
 import com.mzagorscak.spiza.crash.DataException
+import com.mzagorscak.spiza.domain.model.RecipeCategory
 import com.mzagorscak.spiza.domain.usecase.GetRecipeUseCaseImpl
 import com.mzagorscak.spiza.fakes.FakeCrashLogger
 import com.mzagorscak.spiza.fakes.FakeRecipeRepository
@@ -59,6 +60,7 @@ class RecipeDetailsViewModelImplTest {
                     name = "Pasta",
                     link = PresentableRecipeDetails.Link(url = "https://example.com/pasta", label = "example.com/pasta"),
                     note = "Boil",
+                    category = RecipeCategory.Savory,
                 ),
         )
 
@@ -106,7 +108,14 @@ class RecipeDetailsViewModelImplTest {
             viewModel.onScreenVisible()
 
             assertThat(viewModel.state().value.body).isEqualTo(
-                Body.Content(recipe = PresentableRecipeDetails(name = "Pasta al forno", link = null, note = "Bake")),
+                Body.Content(
+                    recipe = PresentableRecipeDetails(
+                        name = "Pasta al forno",
+                        link = null,
+                        note = "Bake",
+                        category = RecipeCategory.Savory,
+                    ),
+                ),
             )
         }
 

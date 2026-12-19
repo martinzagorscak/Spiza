@@ -6,6 +6,7 @@ import com.mzagorscak.spiza.data.recipe.model.RecipeDto
 import com.mzagorscak.spiza.domain.model.ArticleItem
 import com.mzagorscak.spiza.domain.model.Household
 import com.mzagorscak.spiza.domain.model.Recipe
+import com.mzagorscak.spiza.domain.model.RecipeCategory
 import com.mzagorscak.spiza.domain.model.UserProfile
 
 val TEST_USER = AuthUser(uid = "user-1", displayName = "Ana", email = "ana@example.com", photoUrl = null)
@@ -36,11 +37,13 @@ fun recipe(
     name: String = id,
     link: String? = null,
     note: String? = "note",
-) = Recipe(id = id, name = name, link = link, note = note)
+    category: RecipeCategory = RecipeCategory.Savory,
+) = Recipe(id = id, name = name, link = link, note = note, category = category)
 
 fun recipeDto(
     id: String,
     name: String = id,
     link: String = "",
     note: String = "note",
-) = RecipeDto(id = id, name = name, link = link, note = note)
+    category: String? = "savory",
+) = RecipeDto(id = id, name = name, link = link, note = note, category = category)

@@ -60,6 +60,7 @@ val dataModule =
                 dataSource = get(),
                 authService = get(),
                 constraintsManager = get(),
+                applicationScope = get(),
                 crashLogger = get(),
             )
         }

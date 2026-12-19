@@ -1,10 +1,12 @@
 package com.mzagorscak.spiza.ui.screens.recipes.editor
 
 import com.mzagorscak.spiza.crash.CrashLogger
+import com.mzagorscak.spiza.domain.model.RecipeCategory
 import com.mzagorscak.spiza.domain.model.RecipeValidationError
 import com.mzagorscak.spiza.domain.model.RecipeValidationResult
 import com.mzagorscak.spiza.domain.model.SaveRecipeResult
 import com.mzagorscak.spiza.domain.usecase.AddRecipeUseCase
+import com.mzagorscak.spiza.domain.usecase.CanSaveRecipeUseCase
 import com.mzagorscak.spiza.domain.usecase.DeleteRecipeUseCase
 import com.mzagorscak.spiza.domain.usecase.GetRecipeLimitsUseCase
 import com.mzagorscak.spiza.domain.usecase.GetRecipeUseCase
@@ -34,6 +36,7 @@ internal class RecipeEditorViewModelImpl(
     getRecipeLimits: GetRecipeLimitsUseCase,
     private val getRecipe: GetRecipeUseCase,
     private val validateRecipe: ValidateRecipeUseCase,
+    private val canSaveRecipe: CanSaveRecipeUseCase,
     private val addRecipe: AddRecipeUseCase,
     private val updateRecipe: UpdateRecipeUseCase,
     private val deleteRecipe: DeleteRecipeUseCase,
@@ -51,7 +54,8 @@ internal class RecipeEditorViewModelImpl(
     private var hasAttemptedSave = false
 
     // Set once the editor decided to leave. It stays on screen during its exit transition, after the navigation was handled:
-    // a Save tap then would add the recipe a second time (with a new id), so every action is ignored from here on.
+    // a Save tap then would add the recipe a second time (with a new id), so every action is ignored from here on, and so is
+    // the result of a save or delete the user left while it ran (it must not navigate a second time).
     private var hasLeft = false
 
     init {
@@ -65,6 +69,8 @@ internal class RecipeEditorViewModelImpl(
     override fun onLinkChange(link: String) = updateForm { it.copy(link = link) }
 
     override fun onNoteChange(note: String) = updateForm { it.copy(note = note) }
+
+    override fun onCategoryChange(category: RecipeCategory) = updateForm { it.copy(category = category) }
 
     override fun onSaveClick() {
         val form = editableForm() ?: return
@@ -80,20 +86,34 @@ internal class RecipeEditorViewModelImpl(
             crashLogger = crashLogger,
             context = if (recipeId == null) "Adding recipe failed" else "Updating recipe failed",
             // The form stays filled in so the user can retry instead of losing the recipe.
-            onError = { showSaveResult(form = null, snackbar = Snackbar.SaveFailed) },
+            onError = { if (hasLeft.not()) showSaveResult(form = null, snackbar = Snackbar.SaveFailed) },
         ) {
             val input = form.input
             val result =
                 if (recipeId == null) {
-                    addRecipe(householdId = householdId, name = input.name, link = input.link, note = input.note)
+                    addRecipe(
+                        householdId = householdId,
+                        name = input.name,
+                        link = input.link,
+                        note = input.note,
+                        category = input.category,
+                    )
                 } else {
-                    updateRecipe(householdId = householdId, recipeId = recipeId, name = input.name, link = input.link, note = input.note)
+                    updateRecipe(
+                        householdId = householdId,
+                        recipeId = recipeId,
+                        name = input.name,
+                        link = input.link,
+                        note = input.note,
+                        category = input.category,
+                    )
                 }
             handleSaveResult(result)
         }
     }
 
     private fun handleSaveResult(result: SaveRecipeResult) {
+        if (hasLeft) return
         when (result) {
             is SaveRecipeResult.Saved -> {
                 val navigation = if (recipeId == null) Navigation.ToDetails(recipeId = result.recipeId) else Navigation.Back
@@ -109,7 +129,9 @@ internal class RecipeEditorViewModelImpl(
     }
 
     // A saved or deleted form stays busy: it must not look editable or ask to discard on back while the editor leaves.
+    // Only the first decision navigates.
     private fun leave(navigation: Navigation) {
+        if (hasLeft) return
         hasLeft = true
         state.update { it.copy(dialog = null, navigation = navigation) }
     }
@@ -127,7 +149,12 @@ internal class RecipeEditorViewModelImpl(
         val current = state.value
         val form = current.body as? Body.Form
         when {
-            hasLeft || form?.isBusy == true -> Unit
+            hasLeft -> Unit
+            // The write is already on its way and finishes without the editor (the repository runs it in the application
+            // scope), so there is nothing to discard: leave right away instead of waiting, offline up to the write timeout.
+            // A recipe being deleted goes back to the list, not to its details.
+            form?.isDeleting == true -> leave(Navigation.ToList)
+            form?.isSaving == true -> leave(Navigation.Back)
             current.shouldConfirmDiscard -> state.update { it.copy(dialog = Dialog.DiscardChanges) }
             else -> leave(Navigation.Back)
         }
@@ -149,8 +176,10 @@ internal class RecipeEditorViewModelImpl(
             crashLogger = crashLogger,
             context = "Deleting recipe failed",
             onError = {
-                updateFormState { it.copy(isDeleting = false) }
-                state.update { it.copy(snackbar = Snackbar.DeleteFailed) }
+                if (hasLeft.not()) {
+                    updateFormState { it.copy(isDeleting = false) }
+                    state.update { it.copy(snackbar = Snackbar.DeleteFailed) }
+                }
             },
         ) {
             deleteRecipe(householdId = householdId, recipeId = id)
@@ -196,10 +225,19 @@ internal class RecipeEditorViewModelImpl(
                 state.update { it.copy(body = Body.NotFound) }
                 return@launchSafely
             }
-            initialInput = Input(name = recipe.name, link = recipe.link.orEmpty(), note = recipe.note.orEmpty())
+            initialInput =
+                Input(name = recipe.name, link = recipe.link.orEmpty(), note = recipe.note.orEmpty(), category = recipe.category)
             savedName = recipe.name
             state.update {
-                it.copy(body = Body.Form(name = initialInput.name, link = initialInput.link, note = initialInput.note))
+                it.copy(
+                    body = Body.Form(
+                        name = initialInput.name,
+                        link = initialInput.link,
+                        note = initialInput.note,
+                        category = initialInput.category,
+                        canSave = canSave(initialInput),
+                    ),
+                )
             }
         }
     }
@@ -216,7 +254,7 @@ internal class RecipeEditorViewModelImpl(
                 } else {
                     emptySet()
                 }
-            changed.withErrors(errors).copy(hasChanges = input != initialInput)
+            changed.withErrors(errors).copy(hasChanges = input != initialInput, canSave = canSave(input))
         }
     }
 
@@ -229,16 +267,21 @@ internal class RecipeEditorViewModelImpl(
 
     private fun editableForm(): Body.Form? = (state.value.body as? Body.Form)?.takeIf { hasLeft.not() && it.isBusy.not() }
 
-    private fun validate(input: Input): RecipeValidationResult = validateRecipe(name = input.name, link = input.link, note = input.note)
+    private fun validate(input: Input): RecipeValidationResult =
+        validateRecipe(name = input.name, link = input.link, note = input.note, category = input.category)
 
+    private fun canSave(input: Input): Boolean = canSaveRecipe(name = input.name, link = input.link, note = input.note)
+
+    // A new recipe starts as savory, the same default as Body.Form.
     private data class Input(
         val name: String = "",
         val link: String = "",
         val note: String = "",
+        val category: RecipeCategory = RecipeCategory.Savory,
     )
 
     private val Body.Form.input: Input
-        get() = Input(name = name, link = link, note = note)
+        get() = Input(name = name, link = link, note = note, category = category)
 
     private fun Body.Form.withErrors(errors: Set<RecipeValidationError>): Body.Form =
         copy(

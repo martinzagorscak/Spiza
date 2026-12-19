@@ -6,14 +6,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import com.mzagorscak.spiza.ui.theme.TheAppTheme
@@ -28,6 +32,11 @@ private const val SINGLE_LINE_COUNT = 1
 private const val ENABLED_ALPHA = 1f
 private const val DISABLED_ALPHA = 0.5f
 
+/**
+ * [isSelected] makes it one option of a single choice (e.g. a filter): selected chips use the primary colors, unselected ones
+ * the primary container colors, and accessibility services announce the selection. Null for a plain chip (always primary).
+ * Leading/trailing icons should use [LocalContentColor].
+ */
 @Composable
 fun TextChip(
     text: String,
@@ -35,26 +44,42 @@ fun TextChip(
     enabled: Boolean = true,
     leadingContent: @Composable (() -> Unit)? = null,
     trailingContent: @Composable (() -> Unit)? = null,
+    isSelected: Boolean? = null,
     modifier: Modifier = Modifier,
 ) {
+    val isUnselected = isSelected == false
+    val containerColor = if (isUnselected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primary
+    val contentColor = if (isUnselected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onPrimary
+    val isClickable = onClick != null && enabled
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .clip(roundedShape400)
-            .background(MaterialTheme.colorScheme.primary)
-            .clickable(
-                enabled = onClick != null && enabled,
-                onClick = onClick ?: {},
+            .background(containerColor)
+            .then(
+                if (isSelected != null) {
+                    Modifier.selectable(
+                        selected = isSelected,
+                        enabled = isClickable,
+                        role = Role.RadioButton,
+                        onClick = onClick ?: {},
+                    )
+                } else {
+                    Modifier.clickable(
+                        enabled = isClickable,
+                        onClick = onClick ?: {},
+                    )
+                },
             ).padding(padding100)
             .alpha(if (enabled.not()) DISABLED_ALPHA else ENABLED_ALPHA),
     ) {
         leadingContent?.let {
-            it()
+            CompositionLocalProvider(LocalContentColor provides contentColor) { it() }
         }
         Text(
             text = text,
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onPrimary,
+            color = contentColor,
             maxLines = SINGLE_LINE_COUNT,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(
@@ -63,7 +88,7 @@ fun TextChip(
             ),
         )
         trailingContent?.let {
-            it()
+            CompositionLocalProvider(LocalContentColor provides contentColor) { it() }
         }
     }
 }
@@ -78,6 +103,16 @@ private fun TextChipLayoutPreview() {
         TextChip(
             text = "Text Chip",
             onClick = {},
+        )
+        TextChip(
+            text = "Selected",
+            onClick = {},
+            isSelected = true,
+        )
+        TextChip(
+            text = "Unselected",
+            onClick = {},
+            isSelected = false,
         )
         TextChip(
             text = "Chip",

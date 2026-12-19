@@ -232,4 +232,12 @@
     <string name="recipe_editor_discard_dialog_description">Your changes to this recipe will be lost.</string>
     <string name="recipe_editor_discard">Discard</string>
     <string name="recipe_editor_keep_editing">Keep editing</string>
+    <string name="recipe_category_savory">Savory</string>
+    <string name="recipe_category_sweet">Sweet</string>
+    <string name="recipes_filter_all">All</string>
+    <string name="recipes_search_placeholder">Search recipes</string>
+    <string name="recipes_search_clear">Clear search</string>
+    <string name="recipes_no_results_title">No matching recipes</string>
+    <string name="recipes_no_results_description">Try a different name or category.</string>
+    <string name="recipe_editor_category_label">Category</string>
 </resources>

@@ -6,9 +6,12 @@ import assertk.assertions.doesNotContain
 import assertk.assertions.hasSize
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import com.mzagorscak.spiza.crash.DataException
+import com.mzagorscak.spiza.domain.model.RecipeCategory
+import com.mzagorscak.spiza.domain.usecase.FilterRecipesUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.GetRecipesUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.ObserveHouseholdSelectionUseCaseImpl
 import com.mzagorscak.spiza.fakes.FakeCrashLogger
@@ -54,6 +57,7 @@ class RecipesViewModelImplTest {
         RecipesViewModelImpl(
             observeHouseholdSelection = ObserveHouseholdSelectionUseCaseImpl(households, settings),
             getRecipes = GetRecipesUseCaseImpl(repository = recipes),
+            filterRecipes = FilterRecipesUseCaseImpl(),
             crashLogger = logger,
         )
 
@@ -64,8 +68,12 @@ class RecipesViewModelImplTest {
     private fun content(vararg names: String) =
         Body.Content(
             householdId = HOUSEHOLD_ID,
-            recipes = names.map { PresentableRecipe(id = it.lowercase(), name = it, notePreview = "note", link = null) },
+            recipes = names.map {
+                PresentableRecipe(id = it.lowercase(), name = it, notePreview = "note", link = null, category = RecipeCategory.Savory)
+            },
         )
+
+    private fun RecipesState.recipeNames() = (body as Body.Content).recipes.map { it.name }
 
     @Test
     fun state_showsLoading_thenTheHouseholdsRecipesAlphabetically() =
@@ -74,7 +82,7 @@ class RecipesViewModelImplTest {
             recipes.recipes +=
                 listOf(
                     recipe(id = "soup", name = "Soup", link = "https://example.com/soup", note = null),
-                    recipe(id = "cake", name = "Cake"),
+                    recipe(id = "cake", name = "Cake", category = RecipeCategory.Sweet),
                 )
             val gate = gateFetch()
             val viewModel = viewModel()
@@ -91,8 +99,20 @@ class RecipesViewModelImplTest {
                             householdId = HOUSEHOLD_ID,
                             recipes =
                                 listOf(
-                                    PresentableRecipe(id = "cake", name = "Cake", notePreview = "note", link = null),
-                                    PresentableRecipe(id = "soup", name = "Soup", notePreview = null, link = "https://example.com/soup"),
+                                    PresentableRecipe(
+                                        id = "cake",
+                                        name = "Cake",
+                                        notePreview = "note",
+                                        link = null,
+                                        category = RecipeCategory.Sweet,
+                                    ),
+                                    PresentableRecipe(
+                                        id = "soup",
+                                        name = "Soup",
+                                        notePreview = null,
+                                        link = "https://example.com/soup",
+                                        category = RecipeCategory.Savory,
+                                    ),
                                 ),
                         ),
                 ),
@@ -196,6 +216,96 @@ class RecipesViewModelImplTest {
             refetch.complete(Unit)
 
             assertThat(viewModel.state().value).isEqualTo(RecipesState(householdName = "Home", body = content("Cake", "Pasta")))
+        }
+
+    @Test
+    fun onQueryChange_showsOnlyRecipesWhoseNameMatches_andKeepsTheQueryAsTyped() =
+        runTest {
+            recipes.recipes += listOf(recipe(id = "pancakes", name = "Pancakes"), recipe(id = "soup", name = "Soup"))
+            val viewModel = viewModel()
+
+            viewModel.onQueryChange(" PAN ")
+
+            assertThat(viewModel.state().value).isEqualTo(
+                RecipesState(householdName = "Home", query = " PAN ", body = content("Pancakes")),
+            )
+            assertThat(recipes.getRecipesRequests).containsExactly(HOUSEHOLD_ID)
+        }
+
+    @Test
+    fun onCategoryFilterChange_combinesWithTheSearch_andAllShowsEveryCategoryAgain() =
+        runTest {
+            recipes.recipes +=
+                listOf(
+                    recipe(id = "pancakes", name = "Pancakes", category = RecipeCategory.Sweet),
+                    recipe(id = "cake", name = "Cake", category = RecipeCategory.Sweet),
+                )
+            val viewModel = viewModel()
+            viewModel.onQueryChange("pa")
+
+            viewModel.onCategoryFilterChange(RecipeCategory.Sweet)
+
+            assertThat(viewModel.state().value.categoryFilter).isEqualTo(RecipeCategory.Sweet)
+            assertThat(viewModel.state().value.recipeNames()).containsExactly("Pancakes")
+
+            viewModel.onCategoryFilterChange(null)
+
+            assertThat(viewModel.state().value.categoryFilter).isNull()
+            assertThat(viewModel.state().value.recipeNames()).containsExactly("Pancakes", "Pasta")
+        }
+
+    @Test
+    fun householdChange_clearsTheSearchAndTheCategory() =
+        runTest {
+            households.households.value =
+                listOf(household(id = HOUSEHOLD_ID, name = "Home"), household(id = OTHER_HOUSEHOLD_ID, name = "Cottage"))
+            val viewModel = viewModel()
+            viewModel.onQueryChange("pas")
+            viewModel.onCategoryFilterChange(RecipeCategory.Savory)
+
+            settings.selectedId.value = OTHER_HOUSEHOLD_ID
+
+            assertThat(viewModel.state().value).isEqualTo(
+                RecipesState(householdName = "Cottage", body = content("Pasta").copy(householdId = OTHER_HOUSEHOLD_ID)),
+            )
+        }
+
+    // A retry re-emits the same household: what the user typed stays.
+    @Test
+    fun householdRename_keepsTheSearchAndTheCategory() =
+        runTest {
+            val viewModel = viewModel()
+            viewModel.onQueryChange("pas")
+            viewModel.onCategoryFilterChange(RecipeCategory.Savory)
+
+            households.households.value = listOf(household(id = HOUSEHOLD_ID, name = "Renamed"))
+
+            assertThat(viewModel.state().value.query).isEqualTo("pas")
+            assertThat(viewModel.state().value.categoryFilter).isEqualTo(RecipeCategory.Savory)
+        }
+
+    @Test
+    fun filters_showNoResults_insteadOfEmpty_whenNoRecipeMatches() =
+        runTest {
+            val viewModel = viewModel()
+
+            viewModel.onCategoryFilterChange(RecipeCategory.Sweet)
+
+            assertThat(viewModel.state().value.body).isEqualTo(Body.Content(householdId = HOUSEHOLD_ID, recipes = emptyList()))
+        }
+
+    @Test
+    fun filters_stayApplied_toTheRecipesOfARefresh() =
+        runTest {
+            val viewModel = viewModel()
+            viewModel.onCategoryFilterChange(RecipeCategory.Savory)
+            recipes.recipes +=
+                listOf(recipe(id = "cake", name = "Cake", category = RecipeCategory.Sweet), recipe(id = "soup", name = "Soup"))
+
+            viewModel.onRefresh()
+
+            assertThat(viewModel.state().value.recipeNames()).containsExactly("Pasta", "Soup")
+            assertThat(viewModel.state().value.isRefreshing).isFalse()
         }
 
     // region Error handling

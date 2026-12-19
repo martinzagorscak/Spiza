@@ -37,6 +37,7 @@ class FirestoreRecipeDataSource(
         name: String,
         link: String,
         note: String,
+        category: String,
     ) {
         dataCall("set households/$householdId/recipes/$recipeId") {
             recipes(householdId)
@@ -46,6 +47,7 @@ class FirestoreRecipeDataSource(
                         RecipeFields.NAME to name,
                         RecipeFields.LINK to link,
                         RecipeFields.NOTE to note,
+                        RecipeFields.CATEGORY to category,
                     ),
                 ).await()
         }
@@ -57,6 +59,7 @@ class FirestoreRecipeDataSource(
         name: String,
         link: String,
         note: String,
+        category: String,
     ) {
         dataCall("update households/$householdId/recipes/$recipeId") {
             recipes(householdId)
@@ -66,6 +69,7 @@ class FirestoreRecipeDataSource(
                         RecipeFields.NAME to name,
                         RecipeFields.LINK to link,
                         RecipeFields.NOTE to note,
+                        RecipeFields.CATEGORY to category,
                     ),
                 ).await()
         }
@@ -89,5 +93,6 @@ private fun DocumentSnapshot.toRecipeDto(): RecipeDto? {
         name = name,
         link = (get(RecipeFields.LINK) as? String).orEmpty(),
         note = (get(RecipeFields.NOTE) as? String).orEmpty(),
+        category = get(RecipeFields.CATEGORY) as? String,
     )
 }

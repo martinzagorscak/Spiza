@@ -1,6 +1,7 @@
 package com.mzagorscak.spiza.ui.model
 
 import com.mzagorscak.spiza.domain.model.Recipe
+import com.mzagorscak.spiza.domain.model.RecipeCategory
 
 private const val SCHEME_SEPARATOR = "://"
 private const val WWW_PREFIX = "www."
@@ -10,6 +11,7 @@ data class PresentableRecipeDetails(
     val name: String,
     val link: Link?,
     val note: String?,
+    val category: RecipeCategory,
 ) {
     /** [label] is the [url] without its scheme, `www.` and trailing slash (host + path), for display only. */
     data class Link(
@@ -23,6 +25,7 @@ fun Recipe.toPresentableDetails(): PresentableRecipeDetails =
         name = name,
         link = link?.let { url -> PresentableRecipeDetails.Link(url = url, label = url.toLinkLabel()) },
         note = note,
+        category = category,
     )
 
 // The link is validated http(s) with a lowercase scheme, so everything after "://" is host + path.

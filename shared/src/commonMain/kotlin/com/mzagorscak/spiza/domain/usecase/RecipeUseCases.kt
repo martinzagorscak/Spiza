@@ -3,6 +3,9 @@ package com.mzagorscak.spiza.domain.usecase
 import com.mzagorscak.spiza.domain.constraints.ConstraintsManager
 import com.mzagorscak.spiza.domain.model.AddRecipeResult
 import com.mzagorscak.spiza.domain.model.Recipe
+import com.mzagorscak.spiza.domain.model.RecipeCategory
+import com.mzagorscak.spiza.domain.model.RecipeFilter
+import com.mzagorscak.spiza.domain.model.RecipeFiltering
 import com.mzagorscak.spiza.domain.model.RecipeLimits
 import com.mzagorscak.spiza.domain.model.RecipeOrdering
 import com.mzagorscak.spiza.domain.model.RecipeValidation
@@ -20,6 +23,21 @@ class GetRecipesUseCaseImpl(
     private val repository: RecipeRepository,
 ) : GetRecipesUseCase {
     override suspend operator fun invoke(householdId: String): List<Recipe> = RecipeOrdering.sort(repository.getRecipes(householdId))
+}
+
+/** The [recipes] that match [filter], in their original order (so the alphabetical order of [GetRecipesUseCase] is kept). */
+interface FilterRecipesUseCase {
+    operator fun invoke(
+        recipes: List<Recipe>,
+        filter: RecipeFilter,
+    ): List<Recipe>
+}
+
+class FilterRecipesUseCaseImpl : FilterRecipesUseCase {
+    override operator fun invoke(
+        recipes: List<Recipe>,
+        filter: RecipeFilter,
+    ): List<Recipe> = RecipeFiltering.filter(recipes = recipes, filter = filter)
 }
 
 /** Null when the recipe no longer exists. */
@@ -60,6 +78,7 @@ interface ValidateRecipeUseCase {
         name: String,
         link: String,
         note: String,
+        category: RecipeCategory,
     ): RecipeValidationResult
 }
 
@@ -70,15 +89,34 @@ class ValidateRecipeUseCaseImpl(
         name: String,
         link: String,
         note: String,
+        category: RecipeCategory,
     ): RecipeValidationResult =
         RecipeValidation.validate(
             name = name,
             link = link,
             note = note,
+            category = category,
             maxNameLength = constraintsManager.maxRecipeNameLength,
             maxLinkLength = constraintsManager.maxRecipeLinkLength,
             maxNoteLength = constraintsManager.maxRecipeNoteLength,
         )
+}
+
+/** Whether the editor input has a name and a link or note, so saving can be offered; [ValidateRecipeUseCase] still runs on save. */
+interface CanSaveRecipeUseCase {
+    operator fun invoke(
+        name: String,
+        link: String,
+        note: String,
+    ): Boolean
+}
+
+class CanSaveRecipeUseCaseImpl : CanSaveRecipeUseCase {
+    override operator fun invoke(
+        name: String,
+        link: String,
+        note: String,
+    ): Boolean = RecipeValidation.hasRequiredFields(name = name, link = link, note = note)
 }
 
 /** Validates raw input and adds the recipe; expected outcomes are results, a failed write throws. */
@@ -88,6 +126,7 @@ interface AddRecipeUseCase {
         name: String,
         link: String,
         note: String,
+        category: RecipeCategory,
     ): SaveRecipeResult
 }
 
@@ -100,8 +139,9 @@ class AddRecipeUseCaseImpl(
         name: String,
         link: String,
         note: String,
+        category: RecipeCategory,
     ): SaveRecipeResult =
-        when (val validation = validateRecipe(name = name, link = link, note = note)) {
+        when (val validation = validateRecipe(name = name, link = link, note = note, category = category)) {
             is RecipeValidationResult.Invalid -> SaveRecipeResult.Invalid(errors = validation.errors)
             is RecipeValidationResult.Valid ->
                 when (val result = repository.addRecipe(householdId = householdId, draft = validation.draft)) {
@@ -120,6 +160,7 @@ interface UpdateRecipeUseCase {
         name: String,
         link: String,
         note: String,
+        category: RecipeCategory,
     ): SaveRecipeResult
 }
 
@@ -133,8 +174,9 @@ class UpdateRecipeUseCaseImpl(
         name: String,
         link: String,
         note: String,
+        category: RecipeCategory,
     ): SaveRecipeResult =
-        when (val validation = validateRecipe(name = name, link = link, note = note)) {
+        when (val validation = validateRecipe(name = name, link = link, note = note, category = category)) {
             is RecipeValidationResult.Invalid -> SaveRecipeResult.Invalid(errors = validation.errors)
             is RecipeValidationResult.Valid ->
                 when (repository.updateRecipe(householdId = householdId, recipeId = recipeId, draft = validation.draft)) {

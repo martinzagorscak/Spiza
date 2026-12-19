@@ -18,6 +18,8 @@ import com.mzagorscak.spiza.domain.usecase.CanAddMemberToHouseholdUseCase
 import com.mzagorscak.spiza.domain.usecase.CanAddMemberToHouseholdUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.CanEnterLoyaltyCardCodeUseCase
 import com.mzagorscak.spiza.domain.usecase.CanEnterLoyaltyCardCodeUseCaseImpl
+import com.mzagorscak.spiza.domain.usecase.CanSaveRecipeUseCase
+import com.mzagorscak.spiza.domain.usecase.CanSaveRecipeUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.CanUseAppShortcutsUseCase
 import com.mzagorscak.spiza.domain.usecase.CanUseAppShortcutsUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.CanUserCreateHouseholdUseCase
@@ -50,6 +52,8 @@ import com.mzagorscak.spiza.domain.usecase.DetectLoyaltyCardFormatUseCase
 import com.mzagorscak.spiza.domain.usecase.DetectLoyaltyCardFormatUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.DismissRecommendedUpdateUseCase
 import com.mzagorscak.spiza.domain.usecase.DismissRecommendedUpdateUseCaseImpl
+import com.mzagorscak.spiza.domain.usecase.FilterRecipesUseCase
+import com.mzagorscak.spiza.domain.usecase.FilterRecipesUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.GetAppUpdateStatusUseCase
 import com.mzagorscak.spiza.domain.usecase.GetAppUpdateStatusUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.GetCurrentAppLanguageUseCase
@@ -237,8 +241,10 @@ val domainModule =
         // Recipe Use Cases
         single<GetRecipesUseCase> { GetRecipesUseCaseImpl(repository = get()) }
         single<GetRecipeUseCase> { GetRecipeUseCaseImpl(repository = get()) }
+        single<FilterRecipesUseCase> { FilterRecipesUseCaseImpl() }
         single<GetRecipeLimitsUseCase> { GetRecipeLimitsUseCaseImpl(constraintsManager = get()) }
         single<ValidateRecipeUseCase> { ValidateRecipeUseCaseImpl(constraintsManager = get()) }
+        single<CanSaveRecipeUseCase> { CanSaveRecipeUseCaseImpl() }
         single<AddRecipeUseCase> { AddRecipeUseCaseImpl(repository = get(), validateRecipe = get()) }
         single<UpdateRecipeUseCase> { UpdateRecipeUseCaseImpl(repository = get(), validateRecipe = get()) }
         single<DeleteRecipeUseCase> { DeleteRecipeUseCaseImpl(repository = get()) }

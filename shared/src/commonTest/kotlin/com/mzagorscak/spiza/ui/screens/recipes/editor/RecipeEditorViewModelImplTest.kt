@@ -1,6 +1,7 @@
 package com.mzagorscak.spiza.ui.screens.recipes.editor
 
 import assertk.assertThat
+import assertk.assertions.contains
 import assertk.assertions.containsExactly
 import assertk.assertions.hasSize
 import assertk.assertions.isEmpty
@@ -9,10 +10,12 @@ import assertk.assertions.isFalse
 import assertk.assertions.isNull
 import assertk.assertions.isTrue
 import com.mzagorscak.spiza.domain.model.AddRecipeResult
+import com.mzagorscak.spiza.domain.model.RecipeCategory
 import com.mzagorscak.spiza.domain.model.RecipeDraft
 import com.mzagorscak.spiza.domain.model.RecipeLimits
 import com.mzagorscak.spiza.domain.model.RecipeValidationError
 import com.mzagorscak.spiza.domain.usecase.AddRecipeUseCaseImpl
+import com.mzagorscak.spiza.domain.usecase.CanSaveRecipeUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.DeleteRecipeUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.GetRecipeLimitsUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.GetRecipeUseCaseImpl
@@ -51,7 +54,8 @@ class RecipeEditorViewModelImplTest {
     @BeforeTest
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        recipes.recipes += recipe(id = RECIPE_ID, name = "Pasta", link = "https://example.com/pasta", note = null)
+        recipes.recipes +=
+            recipe(id = RECIPE_ID, name = "Pasta", link = "https://example.com/pasta", note = null, category = RecipeCategory.Sweet)
     }
 
     @AfterTest
@@ -65,6 +69,7 @@ class RecipeEditorViewModelImplTest {
             getRecipeLimits = GetRecipeLimitsUseCaseImpl(constraintsManager = constraints),
             getRecipe = GetRecipeUseCaseImpl(repository = recipes),
             validateRecipe = validate,
+            canSaveRecipe = CanSaveRecipeUseCaseImpl(),
             addRecipe = AddRecipeUseCaseImpl(repository = recipes, validateRecipe = validate),
             updateRecipe = UpdateRecipeUseCaseImpl(repository = recipes, validateRecipe = validate),
             deleteRecipe = DeleteRecipeUseCaseImpl(repository = recipes),
@@ -106,7 +111,15 @@ class RecipeEditorViewModelImplTest {
 
             gate.complete(Unit)
 
-            assertThat(viewModel.state().value.body).isEqualTo(Body.Form(name = "Pasta", link = "https://example.com/pasta", note = ""))
+            assertThat(viewModel.state().value.body).isEqualTo(
+                Body.Form(
+                    name = "Pasta",
+                    link = "https://example.com/pasta",
+                    note = "",
+                    category = RecipeCategory.Sweet,
+                    canSave = true,
+                ),
+            )
             assertThat(recipes.getRecipeRequests).containsExactly(HOUSEHOLD_ID to RECIPE_ID)
         }
 
@@ -145,6 +158,90 @@ class RecipeEditorViewModelImplTest {
         }
 
     @Test
+    fun onCategoryChange_marksChanges_andTheSaveWritesTheCategory() =
+        runTest {
+            val viewModel = viewModel()
+            viewModel.fillValidForm()
+
+            viewModel.onCategoryChange(RecipeCategory.Sweet)
+
+            assertThat(viewModel.form().category).isEqualTo(RecipeCategory.Sweet)
+
+            viewModel.onSaveClick()
+
+            assertThat(
+                recipes.addedDrafts
+                    .single()
+                    .second.category,
+            ).isEqualTo(RecipeCategory.Sweet)
+        }
+
+    @Test
+    fun onCategoryChange_clearsChanges_whenBackToTheLoadedCategory() =
+        runTest {
+            val viewModel = editViewModel()
+
+            viewModel.onCategoryChange(RecipeCategory.Savory)
+
+            assertThat(viewModel.form().hasChanges).isTrue()
+
+            viewModel.onCategoryChange(RecipeCategory.Sweet)
+
+            assertThat(viewModel.form().hasChanges).isFalse()
+        }
+
+    @Test
+    fun canSave_isFalse_forAnEmptyNewRecipe() =
+        runTest {
+            assertThat(viewModel().form().canSave).isFalse()
+        }
+
+    @Test
+    fun canSave_isTrue_withANameAndALink() =
+        runTest {
+            val viewModel = viewModel()
+
+            viewModel.onNameChange("Soup")
+            viewModel.onLinkChange("example.com/soup")
+
+            assertThat(viewModel.form().canSave).isTrue()
+        }
+
+    @Test
+    fun canSave_isTrue_withANameAndANote() =
+        runTest {
+            val viewModel = viewModel()
+
+            viewModel.onNameChange("Soup")
+            viewModel.onNoteChange("Boil")
+
+            assertThat(viewModel.form().canSave).isTrue()
+        }
+
+    @Test
+    fun canSave_isFalse_whenTheFieldsAreOnlyWhitespace() =
+        runTest {
+            val viewModel = viewModel()
+
+            viewModel.onNameChange("  ")
+            viewModel.onLinkChange(" ")
+            viewModel.onNoteChange("\n\t")
+
+            assertThat(viewModel.form().canSave).isFalse()
+        }
+
+    @Test
+    fun canSave_isFalse_whenTheNameIsClearedAgain() =
+        runTest {
+            val viewModel = viewModel()
+            viewModel.fillValidForm()
+
+            viewModel.onNameChange(" ")
+
+            assertThat(viewModel.form().canSave).isFalse()
+        }
+
+    @Test
     fun onSaveClick_createMode_addsTheValidatedRecipe_andOpensItsDetails() =
         runTest {
             val viewModel = viewModel()
@@ -153,7 +250,10 @@ class RecipeEditorViewModelImplTest {
 
             viewModel.onSaveClick()
 
-            assertThat(recipes.addedDrafts).containsExactly(HOUSEHOLD_ID to RecipeDraft(name = "Soup", link = null, note = "Boil"))
+            // A new recipe is savory unless the user picks another category.
+            assertThat(recipes.addedDrafts).containsExactly(
+                HOUSEHOLD_ID to RecipeDraft(name = "Soup", link = null, note = "Boil", category = RecipeCategory.Savory),
+            )
             val newRecipeId = recipes.recipes.single { it.name == "Soup" }.id
             assertThat(viewModel.state().value.navigation).isEqualTo(Navigation.ToDetails(recipeId = newRecipeId))
             // Stays busy while the editor leaves, so it never looks editable again.
@@ -169,7 +269,7 @@ class RecipeEditorViewModelImplTest {
 
             viewModel.onSaveClick()
 
-            val draft = RecipeDraft(name = "Pasta", link = "https://example.com/pasta", note = "Boil")
+            val draft = RecipeDraft(name = "Pasta", link = "https://example.com/pasta", note = "Boil", category = RecipeCategory.Sweet)
             assertThat(recipes.updatedRecipes)
                 .containsExactly(FakeRecipeRepository.UpdatedRecipe(householdId = HOUSEHOLD_ID, recipeId = RECIPE_ID, draft = draft))
             assertThat(viewModel.state().value.navigation).isEqualTo(Navigation.Back)
@@ -177,7 +277,7 @@ class RecipeEditorViewModelImplTest {
         }
 
     @Test
-    fun whileSaving_inputSaveAndBackAreIgnored() =
+    fun whileSaving_inputAndSaveAreIgnored() =
         runTest {
             recipes.neverCompleteWrites = true
             val viewModel = viewModel()
@@ -186,12 +286,51 @@ class RecipeEditorViewModelImplTest {
 
             viewModel.onNameChange("Changed")
             viewModel.onSaveClick()
-            viewModel.onBackClick()
 
             assertThat(viewModel.form().isSaving).isTrue()
             assertThat(viewModel.form().name).isEqualTo("Soup")
             assertThat(recipes.addedDrafts).hasSize(1)
+            assertThat(viewModel.state().value.navigation).isNull()
+        }
+
+    // The repository finishes the write without the editor, so there is nothing to discard and nothing to wait for.
+    @Test
+    fun onBackClick_whileSaving_goesBackWithoutADialog_andTheLaterResultDoesNotNavigateAgain() =
+        runTest {
+            val acknowledgement = CompletableDeferred<Unit>().also { recipes.writeGate = it }
+            val viewModel = viewModel()
+            viewModel.fillValidForm()
+            viewModel.onSaveClick()
+
+            viewModel.onBackClick()
+
             assertThat(viewModel.state().value.dialog).isNull()
+            assertThat(viewModel.state().value.navigation).isEqualTo(Navigation.Back)
+
+            viewModel.onNavigationHandled()
+            acknowledgement.complete(Unit)
+
+            assertThat(recipes.recipes.map { it.name }).contains("Soup")
+            assertThat(viewModel.state().value.navigation).isNull()
+        }
+
+    @Test
+    fun onBackClick_whileDeleting_goesToTheList_andTheLaterResultDoesNotNavigateAgain() =
+        runTest {
+            val acknowledgement = CompletableDeferred<Unit>().also { recipes.writeGate = it }
+            val viewModel = editViewModel()
+            viewModel.onDeleteClick()
+            viewModel.onDeleteConfirm()
+
+            viewModel.onBackClick()
+
+            // Not Back: that would show the details of the recipe being deleted.
+            assertThat(viewModel.state().value.navigation).isEqualTo(Navigation.ToList)
+
+            viewModel.onNavigationHandled()
+            acknowledgement.complete(Unit)
+
+            assertThat(recipes.recipes).isEmpty()
             assertThat(viewModel.state().value.navigation).isNull()
         }
 
@@ -345,6 +484,26 @@ class RecipeEditorViewModelImplTest {
 
     // region Error handling
 
+    // The user already left: a snackbar would show on a screen that is going away.
+    @Test
+    fun onSaveClick_showsNoSnackbar_whenTheWriteFailsAfterTheUserLeft() =
+        runTest {
+            val acknowledgement = CompletableDeferred<Unit>().also { recipes.writeGate = it }
+            recipes.writeFailure = IllegalStateException("rejected")
+            val viewModel = viewModel()
+            viewModel.fillValidForm()
+            viewModel.onSaveClick()
+            viewModel.onBackClick()
+            viewModel.onNavigationHandled()
+
+            acknowledgement.complete(Unit)
+
+            assertThat(viewModel.state().value.snackbar).isNull()
+            assertThat(viewModel.state().value.navigation).isNull()
+            // Still recorded, once.
+            assertThat(logger.exceptions).hasSize(1)
+        }
+
     @Test
     fun editMode_showsError_andRecordsIt_andRetryShowsLoadingThenTheForm_whenLoadingFails() =
         runTest {
@@ -368,7 +527,15 @@ class RecipeEditorViewModelImplTest {
 
             gate.complete(Unit)
 
-            assertThat(viewModel.state().value.body).isEqualTo(Body.Form(name = "Pasta", link = "https://example.com/pasta", note = ""))
+            assertThat(viewModel.state().value.body).isEqualTo(
+                Body.Form(
+                    name = "Pasta",
+                    link = "https://example.com/pasta",
+                    note = "",
+                    category = RecipeCategory.Sweet,
+                    canSave = true,
+                ),
+            )
         }
 
     @Test
@@ -418,7 +585,7 @@ class RecipeEditorViewModelImplTest {
 
             viewModel.onNoteChange("Boil")
 
-            assertThat(viewModel.form()).isEqualTo(Body.Form(name = "Soup", note = "Boil", hasChanges = true))
+            assertThat(viewModel.form()).isEqualTo(Body.Form(name = "Soup", note = "Boil", hasChanges = true, canSave = true))
         }
 
     @Test
@@ -431,7 +598,7 @@ class RecipeEditorViewModelImplTest {
             viewModel.onSaveClick()
 
             assertThat(viewModel.state().value.dialog).isEqualTo(Dialog.LimitReached(limit = 7))
-            assertThat(viewModel.form()).isEqualTo(Body.Form(name = "Soup", note = "Boil", hasChanges = true))
+            assertThat(viewModel.form()).isEqualTo(Body.Form(name = "Soup", note = "Boil", hasChanges = true, canSave = true))
             assertThat(viewModel.state().value.navigation).isNull()
         }
 
@@ -464,7 +631,7 @@ class RecipeEditorViewModelImplTest {
             viewModel.onSaveClick()
 
             assertThat(viewModel.state().value.snackbar).isEqualTo(Snackbar.SaveFailed)
-            assertThat(viewModel.form()).isEqualTo(Body.Form(name = "Soup", note = "Boil", hasChanges = true))
+            assertThat(viewModel.form()).isEqualTo(Body.Form(name = "Soup", note = "Boil", hasChanges = true, canSave = true))
             assertThat(viewModel.state().value.navigation).isNull()
         }
 
@@ -479,7 +646,7 @@ class RecipeEditorViewModelImplTest {
             viewModel.onSaveClick()
 
             assertThat(viewModel.state().value.snackbar).isEqualTo(Snackbar.SaveFailed)
-            assertThat(viewModel.form()).isEqualTo(Body.Form(name = "Soup", note = "Boil", hasChanges = true))
+            assertThat(viewModel.form()).isEqualTo(Body.Form(name = "Soup", note = "Boil", hasChanges = true, canSave = true))
             assertThat(
                 logger.exceptions
                     .single()

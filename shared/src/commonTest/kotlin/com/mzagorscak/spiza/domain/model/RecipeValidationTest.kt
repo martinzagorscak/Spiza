@@ -3,6 +3,7 @@ package com.mzagorscak.spiza.domain.model
 import assertk.assertThat
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import assertk.assertions.isTrue
 import com.mzagorscak.spiza.domain.constraints.ConstraintsManagerImpl
 import kotlin.test.Test
@@ -19,10 +20,12 @@ class RecipeValidationTest {
         name: String = "Sarma",
         link: String = "",
         note: String = "Pola sata",
+        category: RecipeCategory = RecipeCategory.Savory,
     ) = RecipeValidation.validate(
         name = name,
         link = link,
         note = note,
+        category = category,
         maxNameLength = maxName,
         maxLinkLength = maxLink,
         maxNoteLength = maxNote,
@@ -44,16 +47,50 @@ class RecipeValidationTest {
 
         assertThat(result).isEqualTo(
             RecipeValidationResult.Valid(
-                draft = RecipeDraft(name = "Sarma", link = "https://coolinarika.com/recept/sarma", note = "Pola sata"),
+                draft = RecipeDraft(
+                    name = "Sarma",
+                    link = "https://coolinarika.com/recept/sarma",
+                    note = "Pola sata",
+                    category = RecipeCategory.Savory,
+                ),
             ),
         )
+    }
+
+    @Test
+    fun validate_keepsTheCategory() {
+        val result = validate(category = RecipeCategory.Sweet)
+
+        assertThat(result).isEqualTo(
+            RecipeValidationResult.Valid(
+                draft = RecipeDraft(name = "Sarma", link = null, note = "Pola sata", category = RecipeCategory.Sweet),
+            ),
+        )
+    }
+
+    @Test
+    fun hasRequiredFields_isTrue_whenNameAndLinkOrNoteAreGiven() {
+        assertThat(RecipeValidation.hasRequiredFields(name = "Sarma", link = "kuhar.hr", note = "")).isTrue()
+        assertThat(RecipeValidation.hasRequiredFields(name = "Sarma", link = "", note = "Pola sata")).isTrue()
+    }
+
+    // Only the shape: an invalid or too long link still enables saving, the full validation reports it on save.
+    @Test
+    fun hasRequiredFields_ignoresFormatsAndLengths() {
+        assertThat(RecipeValidation.hasRequiredFields(name = "a".repeat(maxName + 1), link = "not a link", note = "")).isTrue()
     }
 
     @Test
     fun validate_isValidWithoutLink_whenOnlyNoteIsGiven() {
         val result = validate(link = "   ", note = "Pola sata")
 
-        assertThat(result).isEqualTo(RecipeValidationResult.Valid(draft = RecipeDraft(name = "Sarma", link = null, note = "Pola sata")))
+        assertThat(
+            result,
+        ).isEqualTo(
+            RecipeValidationResult.Valid(
+                draft = RecipeDraft(name = "Sarma", link = null, note = "Pola sata", category = RecipeCategory.Savory),
+            ),
+        )
     }
 
     @Test
@@ -61,7 +98,9 @@ class RecipeValidationTest {
         val result = validate(link = "https://kuhar.hr", note = " \t ")
 
         assertThat(result).isEqualTo(
-            RecipeValidationResult.Valid(draft = RecipeDraft(name = "Sarma", link = "https://kuhar.hr", note = null)),
+            RecipeValidationResult.Valid(
+                draft = RecipeDraft(name = "Sarma", link = "https://kuhar.hr", note = null, category = RecipeCategory.Savory),
+            ),
         )
     }
 
@@ -71,7 +110,13 @@ class RecipeValidationTest {
 
         val result = validate(name = "  $name ")
 
-        assertThat(result).isEqualTo(RecipeValidationResult.Valid(draft = RecipeDraft(name = name, link = null, note = "Pola sata")))
+        assertThat(
+            result,
+        ).isEqualTo(
+            RecipeValidationResult.Valid(
+                draft = RecipeDraft(name = name, link = null, note = "Pola sata", category = RecipeCategory.Savory),
+            ),
+        )
     }
 
     @Test
@@ -80,7 +125,11 @@ class RecipeValidationTest {
 
         val result = validate(note = note)
 
-        assertThat(result).isEqualTo(RecipeValidationResult.Valid(draft = RecipeDraft(name = "Sarma", link = null, note = note)))
+        assertThat(
+            result,
+        ).isEqualTo(
+            RecipeValidationResult.Valid(draft = RecipeDraft(name = "Sarma", link = null, note = note, category = RecipeCategory.Savory)),
+        )
     }
 
     @Test
@@ -90,7 +139,9 @@ class RecipeValidationTest {
         val result = validate(link = link)
 
         assertThat(result).isEqualTo(
-            RecipeValidationResult.Valid(draft = RecipeDraft(name = "Sarma", link = "https://$link", note = "Pola sata")),
+            RecipeValidationResult.Valid(
+                draft = RecipeDraft(name = "Sarma", link = "https://$link", note = "Pola sata", category = RecipeCategory.Savory),
+            ),
         )
     }
 
@@ -129,6 +180,16 @@ class RecipeValidationTest {
     }
 
     // region Error handling
+
+    @Test
+    fun hasRequiredFields_isFalse_whenNameIsBlank() {
+        assertThat(RecipeValidation.hasRequiredFields(name = " \t ", link = "kuhar.hr", note = "Pola sata")).isFalse()
+    }
+
+    @Test
+    fun hasRequiredFields_isFalse_whenLinkAndNoteAreBlank() {
+        assertThat(RecipeValidation.hasRequiredFields(name = "Sarma", link = "  ", note = "\n ")).isFalse()
+    }
 
     @Test
     fun validate_rejectsName_whenItIsBlank() = assertThat(validate(name = " \n ")).isEqualTo(invalid(RecipeValidationError.NameBlank))

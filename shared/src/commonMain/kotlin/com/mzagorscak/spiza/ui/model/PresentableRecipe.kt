@@ -1,6 +1,7 @@
 package com.mzagorscak.spiza.ui.model
 
 import com.mzagorscak.spiza.domain.model.Recipe
+import com.mzagorscak.spiza.domain.model.RecipeCategory
 
 private val WhitespaceRun = Regex("\\s+")
 
@@ -13,6 +14,7 @@ data class PresentableRecipe(
     val name: String,
     val notePreview: String?,
     val link: String?,
+    val category: RecipeCategory,
 )
 
 fun Recipe.toPresentable(): PresentableRecipe =
@@ -21,4 +23,5 @@ fun Recipe.toPresentable(): PresentableRecipe =
         name = name,
         notePreview = note?.replace(WhitespaceRun, " ")?.trim()?.takeIf { it.isNotEmpty() },
         link = link,
+        category = category,
     )
