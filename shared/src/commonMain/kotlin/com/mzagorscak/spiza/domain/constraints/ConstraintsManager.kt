@@ -26,6 +26,11 @@ interface ConstraintsManager {
 
     /** Counted after trimming. */
     val maxRecipeNoteLength: Int
+
+    fun canAddRecipeToMealPlanDay(recipeCount: Int): Boolean
+
+    /** The number of recipes [canAddRecipeToMealPlanDay] allows on one day, shown to the user when the limit blocks an action. */
+    val maxRecipesPerMealPlanDay: Int
 }
 
 internal object ConstraintsManagerImpl : ConstraintsManager {
@@ -43,6 +48,10 @@ internal object ConstraintsManagerImpl : ConstraintsManager {
     private const val RECIPE_NAME_MAX_LENGTH: Int = 100
     private const val RECIPE_LINK_MAX_LENGTH: Int = 2048
     private const val RECIPE_NOTE_MAX_LENGTH: Int = 3000
+
+    // The plan keeps three weeks (one past week of slack + the two shown), so at most 105 entries: a household (100 items +
+    // 100 recipes + 105 entries + itself = 306) still fits in a single 500-write batch when it or its owner's account is deleted.
+    private const val RECIPES_PER_MEAL_PLAN_DAY_CONSTRAINT: Int = 5
 
     override fun canUserCreateOrJoinHousehold(householdCount: Int): Boolean = householdCount < HOUSEHOLDS_PER_USER_CONTRAINT
 
@@ -63,4 +72,8 @@ internal object ConstraintsManagerImpl : ConstraintsManager {
     override val maxRecipeLinkLength: Int = RECIPE_LINK_MAX_LENGTH
 
     override val maxRecipeNoteLength: Int = RECIPE_NOTE_MAX_LENGTH
+
+    override fun canAddRecipeToMealPlanDay(recipeCount: Int): Boolean = recipeCount < RECIPES_PER_MEAL_PLAN_DAY_CONSTRAINT
+
+    override val maxRecipesPerMealPlanDay: Int = RECIPES_PER_MEAL_PLAN_DAY_CONSTRAINT
 }

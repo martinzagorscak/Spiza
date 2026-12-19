@@ -12,6 +12,8 @@ import com.mzagorscak.spiza.domain.usecase.AddMemberToHouseholdUseCase
 import com.mzagorscak.spiza.domain.usecase.AddMemberToHouseholdUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.AddOrUpdateSuggestionUseCase
 import com.mzagorscak.spiza.domain.usecase.AddOrUpdateSuggestionUseCaseImpl
+import com.mzagorscak.spiza.domain.usecase.AddRecipeToMealPlanUseCase
+import com.mzagorscak.spiza.domain.usecase.AddRecipeToMealPlanUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.AddRecipeUseCase
 import com.mzagorscak.spiza.domain.usecase.AddRecipeUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.CanAddItemToHouseholdUseCase
@@ -46,6 +48,8 @@ import com.mzagorscak.spiza.domain.usecase.DeleteHouseholdUseCase
 import com.mzagorscak.spiza.domain.usecase.DeleteHouseholdUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.DeleteLoyaltyCardUseCase
 import com.mzagorscak.spiza.domain.usecase.DeleteLoyaltyCardUseCaseImpl
+import com.mzagorscak.spiza.domain.usecase.DeletePastMealPlanEntriesUseCase
+import com.mzagorscak.spiza.domain.usecase.DeletePastMealPlanEntriesUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.DeleteRecipeUseCase
 import com.mzagorscak.spiza.domain.usecase.DeleteRecipeUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.DeleteSuggestionUseCase
@@ -70,6 +74,10 @@ import com.mzagorscak.spiza.domain.usecase.GetLoyaltyCardByIdUseCase
 import com.mzagorscak.spiza.domain.usecase.GetLoyaltyCardByIdUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.GetLoyaltyCardShortcutLimitUseCase
 import com.mzagorscak.spiza.domain.usecase.GetLoyaltyCardShortcutLimitUseCaseImpl
+import com.mzagorscak.spiza.domain.usecase.GetMealPlanDayLimitUseCase
+import com.mzagorscak.spiza.domain.usecase.GetMealPlanDayLimitUseCaseImpl
+import com.mzagorscak.spiza.domain.usecase.GetMealPlanPeriodUseCase
+import com.mzagorscak.spiza.domain.usecase.GetMealPlanPeriodUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.GetOnboardingCompletedUseCase
 import com.mzagorscak.spiza.domain.usecase.GetOnboardingCompletedUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.GetRecipeLimitsUseCase
@@ -82,12 +90,16 @@ import com.mzagorscak.spiza.domain.usecase.GetUsersUseCase
 import com.mzagorscak.spiza.domain.usecase.GetUsersUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.MoveArticleItemUseCase
 import com.mzagorscak.spiza.domain.usecase.MoveArticleItemUseCaseImpl
+import com.mzagorscak.spiza.domain.usecase.MoveMealPlanEntryUseCase
+import com.mzagorscak.spiza.domain.usecase.MoveMealPlanEntryUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.NormalizeScannedLoyaltyCardCodeUseCase
 import com.mzagorscak.spiza.domain.usecase.NormalizeScannedLoyaltyCardCodeUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.ObserveAppLanguageUseCase
 import com.mzagorscak.spiza.domain.usecase.ObserveAppLanguageUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.ObserveArticleItemsUseCase
 import com.mzagorscak.spiza.domain.usecase.ObserveArticleItemsUseCaseImpl
+import com.mzagorscak.spiza.domain.usecase.ObserveDayChangesUseCase
+import com.mzagorscak.spiza.domain.usecase.ObserveDayChangesUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.ObserveHouseholdSelectionUseCase
 import com.mzagorscak.spiza.domain.usecase.ObserveHouseholdSelectionUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.ObserveHouseholdsUseCase
@@ -96,6 +108,8 @@ import com.mzagorscak.spiza.domain.usecase.ObserveLoyaltyCardByIdUseCase
 import com.mzagorscak.spiza.domain.usecase.ObserveLoyaltyCardByIdUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.ObserveLoyaltyCardsUseCase
 import com.mzagorscak.spiza.domain.usecase.ObserveLoyaltyCardsUseCaseImpl
+import com.mzagorscak.spiza.domain.usecase.ObserveMealPlanUseCase
+import com.mzagorscak.spiza.domain.usecase.ObserveMealPlanUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.ObserveOnboardingCompletedUseCase
 import com.mzagorscak.spiza.domain.usecase.ObserveOnboardingCompletedUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.ObserveShoppingListLockedUseCase
@@ -112,6 +126,8 @@ import com.mzagorscak.spiza.domain.usecase.OpenAppSettingsUseCase
 import com.mzagorscak.spiza.domain.usecase.OpenAppSettingsUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.RefreshHouseholdJoinKeyUseCase
 import com.mzagorscak.spiza.domain.usecase.RefreshHouseholdJoinKeyUseCaseImpl
+import com.mzagorscak.spiza.domain.usecase.RemoveMealPlanEntryUseCase
+import com.mzagorscak.spiza.domain.usecase.RemoveMealPlanEntryUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.RemoveMemberFromHouseholdUseCase
 import com.mzagorscak.spiza.domain.usecase.RemoveMemberFromHouseholdUseCaseImpl
 import com.mzagorscak.spiza.domain.usecase.RequestPermissionUseCase
@@ -251,6 +267,16 @@ val domainModule =
         single<AddRecipeUseCase> { AddRecipeUseCaseImpl(repository = get(), validateRecipe = get()) }
         single<UpdateRecipeUseCase> { UpdateRecipeUseCaseImpl(repository = get(), validateRecipe = get()) }
         single<DeleteRecipeUseCase> { DeleteRecipeUseCaseImpl(repository = get()) }
+
+        // Meal Plan Use Cases
+        single<GetMealPlanPeriodUseCase> { GetMealPlanPeriodUseCaseImpl(dateProvider = get()) }
+        single<ObserveDayChangesUseCase> { ObserveDayChangesUseCaseImpl(dateProvider = get()) }
+        single<GetMealPlanDayLimitUseCase> { GetMealPlanDayLimitUseCaseImpl(constraintsManager = get()) }
+        single<ObserveMealPlanUseCase> { ObserveMealPlanUseCaseImpl(mealPlanRepository = get(), recipeRepository = get()) }
+        single<AddRecipeToMealPlanUseCase> { AddRecipeToMealPlanUseCaseImpl(repository = get(), dateProvider = get()) }
+        single<MoveMealPlanEntryUseCase> { MoveMealPlanEntryUseCaseImpl(repository = get(), dateProvider = get()) }
+        single<RemoveMealPlanEntryUseCase> { RemoveMealPlanEntryUseCaseImpl(repository = get(), dateProvider = get()) }
+        single<DeletePastMealPlanEntriesUseCase> { DeletePastMealPlanEntriesUseCaseImpl(repository = get()) }
 
         // App Update Use Cases
         single<GetAppUpdateStatusUseCase> { GetAppUpdateStatusUseCaseImpl(repository = get()) }
