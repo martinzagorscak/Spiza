@@ -49,6 +49,15 @@ class ConstraintsManagerTest {
     }
 
     @Test
+    fun canAddRecipeToMealPlanDay_isTrueOnlyBelowMaxRecipesPerMealPlanDay() {
+        val limit = constraintsManager.maxRecipesPerMealPlanDay
+
+        assertThat(constraintsManager.canAddRecipeToMealPlanDay(limit - 1)).isTrue()
+        assertThat(constraintsManager.canAddRecipeToMealPlanDay(limit)).isFalse()
+        assertThat(constraintsManager.canAddRecipeToMealPlanDay(limit + 1)).isFalse()
+    }
+
+    @Test
     fun recipeLengthLimits_matchFirestoreRules() {
         assertThat(constraintsManager.maxRecipeNameLength).isEqualTo(RULES_RECIPE_NAME_MAX_LENGTH)
         assertThat(constraintsManager.maxRecipeLinkLength).isEqualTo(RULES_RECIPE_LINK_MAX_LENGTH)

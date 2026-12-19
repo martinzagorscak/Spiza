@@ -2,12 +2,15 @@ package com.mzagorscak.spiza.fakes
 
 import com.mzagorscak.spiza.auth.AuthUser
 import com.mzagorscak.spiza.data.household.model.HouseholdDto
+import com.mzagorscak.spiza.data.mealPlan.model.MealPlanEntryDto
 import com.mzagorscak.spiza.data.recipe.model.RecipeDto
 import com.mzagorscak.spiza.domain.model.ArticleItem
 import com.mzagorscak.spiza.domain.model.Household
+import com.mzagorscak.spiza.domain.model.MealPlanEntry
 import com.mzagorscak.spiza.domain.model.Recipe
 import com.mzagorscak.spiza.domain.model.RecipeCategory
 import com.mzagorscak.spiza.domain.model.UserProfile
+import kotlinx.datetime.LocalDate
 
 val TEST_USER = AuthUser(uid = "user-1", displayName = "Ana", email = "ana@example.com", photoUrl = null)
 val TEST_PROFILE = UserProfile(id = TEST_USER.uid, name = TEST_USER.displayName, email = TEST_USER.email, photoUrl = null)
@@ -47,3 +50,17 @@ fun recipeDto(
     note: String = "note",
     category: String? = "savory",
 ) = RecipeDto(id = id, name = name, link = link, note = note, category = category)
+
+fun mealPlanEntry(
+    id: String,
+    recipeId: String,
+    date: LocalDate,
+    position: Double = 1.0,
+) = MealPlanEntry(id = id, recipeId = recipeId, date = date, position = position)
+
+fun mealPlanEntryDto(
+    id: String,
+    recipeId: String = "recipe-1",
+    date: String = "2026-12-22",
+    position: Double = 1.0,
+) = MealPlanEntryDto(id = id, recipeId = recipeId, date = date, position = position)
