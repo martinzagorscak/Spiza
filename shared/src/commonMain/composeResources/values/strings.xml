@@ -18,7 +18,7 @@
 
     <!--  Screen specifics  -->
     <string name="bottom_navigation_shopping_list">Shopping</string>
-    <string name="bottom_navigation_loyalty_cards">Loyalty cards</string>
+    <string name="bottom_navigation_loyalty_cards">Cards</string>
     <string name="bottom_navigation_recipes">Recipes</string>
     <string name="bottom_navigation_meal_plan">Plan</string>
     <string name="settings_title">Settings</string>
