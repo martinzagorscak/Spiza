@@ -50,10 +50,10 @@ beforeEach(async () => {
 const recipesRef = (db: Firestore) => collection(db, "households", HOUSEHOLD_ID, "recipes");
 const recipeRef = (db: Firestore, id = RECIPE_ID) => doc(db, "households", HOUSEHOLD_ID, "recipes", id);
 
-/** Same write as addRecipe: `set` on a new auto-id document with all three fields. */
+/** Same write as addRecipe: `set` on a new auto-id document with all four fields. */
 const addRecipe = (db: Firestore, data: Record<string, unknown>) => setDoc(doc(recipesRef(db)), data);
 
-/** Same write as updateRecipe: `update` with all three fields. */
+/** Same write as updateRecipe: `update` with all four fields. */
 const updateRecipe = (db: Firestore, data: Record<string, unknown>) => updateDoc(recipeRef(db), data);
 
 describe("recipes: members", () => {
@@ -150,9 +150,9 @@ describe("recipes: document shape", () => {
   it("rejects a recipe with a missing field", async () => {
     const db = asUser(env, MEMBER);
 
-    await assertFails(addRecipe(db, { link: "https://example.com", note: "" }));
-    await assertFails(addRecipe(db, { name: "Sarma", note: "Note" }));
-    await assertFails(addRecipe(db, { name: "Sarma", link: "https://example.com" }));
+    await assertFails(addRecipe(db, { link: "https://example.com", note: "", category: "savory" }));
+    await assertFails(addRecipe(db, { name: "Sarma", note: "Note", category: "savory" }));
+    await assertFails(addRecipe(db, { name: "Sarma", link: "https://example.com", category: "savory" }));
   });
 
   it("rejects fields of the wrong type", async () => {
@@ -210,6 +210,67 @@ describe("recipes: document shape", () => {
     await assertFails(updateRecipe(db, recipe({ link: "", note: "" })));
     await assertFails(updateRecipe(db, recipe({ link: "coolinarika.com" })));
     await assertFails(updateDoc(recipeRef(db), { link: "" }));
+  });
+
+  // endregion
+});
+
+describe("recipes: category", () => {
+  /** A recipe stored before categories existed: only name, link and note. */
+  const seedRecipeWithoutCategory = () =>
+    seed(env, async (db) => {
+      const { category: _, ...withoutCategory } = recipe();
+      await setDoc(doc(db, "households", HOUSEHOLD_ID, "recipes", RECIPE_ID), withoutCategory);
+    });
+
+  it("accepts both categories when adding and editing a recipe", async () => {
+    const db = asUser(env, MEMBER);
+
+    await assertSucceeds(addRecipe(db, recipe({ category: "savory" })));
+    await assertSucceeds(addRecipe(db, recipe({ category: "sweet" })));
+    await assertSucceeds(updateRecipe(db, recipe({ category: "sweet" })));
+    await assertSucceeds(updateRecipe(db, recipe({ category: "savory" })));
+  });
+
+  it("still lets members list and read a recipe stored without a category", async () => {
+    await seedRecipeWithoutCategory();
+    const db = asUser(env, MEMBER);
+
+    await assertSucceeds(getDocs(recipesRef(db)));
+    await assertSucceeds(getDoc(recipeRef(db)));
+  });
+
+  it("accepts editing a recipe stored without a category when the edit adds it", async () => {
+    await seedRecipeWithoutCategory();
+
+    await assertSucceeds(updateRecipe(asUser(env, MEMBER), recipe({ name: "Torta", category: "sweet" })));
+  });
+
+  // region Error handling
+
+  it("rejects a recipe without a category", async () => {
+    const { category: _, ...withoutCategory } = recipe();
+    const db = asUser(env, MEMBER);
+
+    await assertFails(addRecipe(db, withoutCategory));
+  });
+
+  it("rejects editing a recipe stored without a category when the edit does not add it", async () => {
+    await seedRecipeWithoutCategory();
+    const { category: _, ...withoutCategory } = recipe({ name: "Torta" });
+
+    await assertFails(updateRecipe(asUser(env, MEMBER), withoutCategory));
+  });
+
+  it("rejects a category that is not savory or sweet", async () => {
+    const db = asUser(env, MEMBER);
+
+    await assertFails(addRecipe(db, recipe({ category: "dessert" })));
+    await assertFails(addRecipe(db, recipe({ category: "Savory" })));
+    await assertFails(addRecipe(db, recipe({ category: "" })));
+    await assertFails(addRecipe(db, recipe({ category: 1 })));
+    await assertFails(addRecipe(db, recipe({ category: null })));
+    await assertFails(updateRecipe(db, recipe({ category: "dessert" })));
   });
 
   // endregion

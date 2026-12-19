@@ -84,11 +84,14 @@ service cloud.firestore {
           return get(/databases/$(database)/documents/households/$(householdId)).data;
         }
 
-        // The app always writes all three fields; an empty link or note means "none", but a recipe needs at least one of them.
+        // The app always writes all four fields; an empty link or note means "none", but a recipe needs at least one of them.
         // The app trims the input and normalizes the link to http(s), so these checks only reject writes that bypass the app.
+        // Recipes stored before categories existed have no category: reads do not check the shape, so they still load, and the
+        // app sends every field on update, so editing one adds its category.
         function validRecipe(data) {
-          return data.keys().hasOnly(['name', 'link', 'note'])
-              && data.keys().hasAll(['name', 'link', 'note'])
+          return data.keys().hasOnly(['name', 'link', 'note', 'category'])
+              && data.keys().hasAll(['name', 'link', 'note', 'category'])
+              && data.category in ['savory', 'sweet']
               && data.name is string
               && data.link is string
               && data.note is string
