@@ -2,20 +2,21 @@
 
 **Shared shopping lists for your whole household.**
 
-Spiza is a shopping-list app for Android and iOS. Members of a household share one list in real time and a collection of
-recipes, the app remembers what you often buy, and your loyalty cards are always one tap away at checkout. It is built with
+Spiza is a shopping-list app for Android and iOS. Members of a household share one list in real time, a collection of
+recipes and a weekly meal plan, the app remembers what you often buy, and your loyalty cards are always one tap away at checkout. It is built with
 **Kotlin Multiplatform** and **Compose Multiplatform** — almost all code, including the UI, is shared between platforms.
 
 <p align="center">
   <img src="docs/screenshots/login.jpg" width="200" alt="Sign in" />
   &nbsp;
-  <img src="docs/screenshots/onboarding.png" width="200" alt="Shopping list (light theme)" />
+  <img src="docs/screenshots/shopping-list.png" width="200" alt="Shopping list" />
   &nbsp;
-  <img src="docs/screenshots/shopping-list.png" width="200" alt="Shopping list (dark theme)" />
+  <img src="docs/screenshots/loyalty-cards.png" width="200" alt="Loyalty cards" />
   &nbsp;
   <img src="docs/screenshots/recipes.png" width="200" alt="Recipes" />
   &nbsp;
-  <img src="docs/screenshots/loyalty-cards.png" width="200" alt="Loyalty cards" />
+  <img src="docs/screenshots/meal-plan.png" width="200" alt="Meal plan" />
+  &nbsp;
 </p>
 
 ## Features
@@ -42,6 +43,13 @@ recipes, the app remembers what you often buy, and your loyalty cards are always
 - Links are validated and opened in the browser; the editor saves only once the name and a link or note are filled in.
 - Leaving the editor never loses a save: writes finish in the background, offline included.
 
+### Meal plan
+- Plan the household's meals for **this week and next week**, synced in real time: every member sees and edits the same plan.
+- **Hold a recipe and drag it onto a day**, or tap *+* on a day and pick one from a searchable list.
+- Drag a planned recipe to another day, even into next week (hold it at the screen edge to switch weeks); tap it to open the recipe.
+- Up to 5 recipes per day, each recipe at most once a day; days that are full or already have the recipe are marked while you drag.
+- Past days are read-only, and old weeks clean themselves up. Deleting a recipe also removes it from the plan.
+
 ### Loyalty cards
 - Add cards by **scanning with the camera**, **loading a screenshot from the gallery**, or typing the number manually.
 - Barcode format is detected automatically and validated (EAN, UPC, Code 128, ITF, Codabar, QR, Aztec, …).
@@ -51,10 +59,11 @@ recipes, the app remembers what you often buy, and your loyalty cards are always
 
 ### App
 - Sign in with Google.
-- Bottom navigation between the shopping list, recipes and loyalty cards.
+- Bottom navigation between the shopping list, loyalty cards, recipes and the meal plan.
 - Onboarding that introduces the main features.
 - Light / dark / system theme, English and Croatian language.
 - Forced and recommended app updates driven by Firebase Remote Config.
+- Recipes and the meal plan behind per-platform **feature flags** in Remote Config.
 - Account deletion that removes all remote data in a single atomic batch.
 - Friendly error, offline and empty states everywhere; errors are reported to Crashlytics.
 
@@ -82,6 +91,16 @@ recipes, the app remembers what you often buy, and your loyalty cards are always
     <td><img src="docs/screenshots/recipe-editor.png" width="240" alt="Recipe editor" /></td>
   </tr>
   <tr>
+    <th>Meal plan</th>
+    <th>Drag a recipe onto a day</th>
+    <th>Pick a recipe</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/meal-plan.png" width="240" alt="Meal plan" /></td>
+    <td><img src="docs/screenshots/meal-plan-drag.png" width="240" alt="Dragging a recipe onto a day" /></td>
+    <td><img src="docs/screenshots/meal-plan-picker.png" width="240" alt="Recipe picker" /></td>
+  </tr>
+  <tr>
     <th>Loyalty cards</th>
     <th>Add a loyalty card</th>
     <th>Card details &amp; app shortcut</th>
@@ -99,7 +118,7 @@ recipes, the app remembers what you often buy, and your loyalty cards are always
   <tr>
     <td><img src="docs/screenshots/onboarding.png" width="240" alt="Onboarding" /></td>
     <td><img src="docs/screenshots/settings.png" width="240" alt="Settings" /></td>
-    <td><img src="docs/screenshots/shopping-list-light.png" width="240" alt="Loyalty cards (light theme)" /></td>
+    <td><img src="docs/screenshots/shopping-list-light.png" width="240" alt="Shopping list (light theme)" /></td>
   </tr>
 </table>
 
@@ -113,6 +132,7 @@ recipes, the app remembers what you often buy, and your loyalty cards are always
 | Architecture | Clean Architecture + MVVM (AndroidX Lifecycle ViewModel, `StateFlow`) |
 | DI | Koin |
 | Async | Kotlin Coroutines & Flow |
+| Dates | kotlinx-datetime |
 | Remote data | Firebase Auth, Cloud Firestore, Remote Config, Crashlytics |
 | Local data | Room (KMP) with bundled SQLite, Multiplatform Settings |
 | Auth | Google Sign-In via Android Credential Manager / Firebase Auth on iOS |
@@ -141,7 +161,7 @@ ViewModel ──► UseCase ──► Repository (interface in domain, impl in d
   behind Kotlin `Ios*Bridge` interfaces, so both platforms share the same repositories and data-source contracts.
 - **Error handling:** every ViewModel action goes through `launchSafely`, every stream through `catchAndRecord`;
   failures are classified (`Offline`, `PermissionDenied`, `NotFound`, …) and shown as localized states, never crashes.
-- **Security:** `firestore.rules` is the source of truth for who may read/write households, items, recipes, users and join keys,
+- **Security:** `firestore.rules` is the source of truth for who may read/write households, items, recipes, meal plans, users and join keys,
   and is covered by emulator tests in `firestore-tests/`.
 
 ### Project structure
