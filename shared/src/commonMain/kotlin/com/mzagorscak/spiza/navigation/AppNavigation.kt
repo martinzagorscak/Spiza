@@ -34,6 +34,7 @@ import com.mzagorscak.spiza.ui.components.common.performHapticFeedback
 import com.mzagorscak.spiza.ui.screens.appUpdate.AppUpdateScreen
 import com.mzagorscak.spiza.ui.screens.appUpdate.AppUpdateScreenCallbacks
 import com.mzagorscak.spiza.ui.screens.appUpdate.AppUpdateViewModel
+import com.mzagorscak.spiza.ui.screens.common.MainTab
 import com.mzagorscak.spiza.ui.screens.createHousehold.CreateHouseholdCallbacks
 import com.mzagorscak.spiza.ui.screens.createHousehold.CreateHouseholdScreen
 import com.mzagorscak.spiza.ui.screens.createHousehold.CreateHouseholdViewModel
@@ -55,6 +56,9 @@ import com.mzagorscak.spiza.ui.screens.loyaltyCards.add.AddLoyaltyCardViewModel
 import com.mzagorscak.spiza.ui.screens.loyaltyCards.details.LoyaltyCardDetailsScreen
 import com.mzagorscak.spiza.ui.screens.loyaltyCards.details.LoyaltyCardDetailsScreenCallbacks
 import com.mzagorscak.spiza.ui.screens.loyaltyCards.details.LoyaltyCardDetailsViewModel
+import com.mzagorscak.spiza.ui.screens.mealPlan.MealPlanScreen
+import com.mzagorscak.spiza.ui.screens.mealPlan.MealPlanScreenCallbacks
+import com.mzagorscak.spiza.ui.screens.mealPlan.MealPlanViewModel
 import com.mzagorscak.spiza.ui.screens.onboarding.OnboardingScreen
 import com.mzagorscak.spiza.ui.screens.onboarding.OnboardingScreenCallbacks
 import com.mzagorscak.spiza.ui.screens.onboarding.OnboardingViewModel
@@ -653,6 +657,71 @@ private fun AppNavDisplay(
                                         uriHandler.openLink(link = link, onFailure = viewModel::onLinkOpenFailed)
                                     },
                                     onErrorShown = viewModel::onErrorShown,
+                                )
+                            },
+                        )
+                    }
+                    entry<Route.MealPlan>(metadata = tabTransition) {
+                        val viewModel = koinViewModel<MealPlanViewModel>()
+                        val state by viewModel.state().collectAsStateWithLifecycle()
+                        // Returning to the screen (or to the app) fetches the recipes again and moves on to a new week.
+                        LifecycleStartEffect(viewModel) {
+                            viewModel.onScreenVisible()
+                            onStopOrDispose {}
+                        }
+                        MealPlanScreen(
+                            state = state,
+                            callbacks = remember {
+                                MealPlanScreenCallbacks(
+                                    onSettingsClick = {
+                                        performHapticFeedback(hapticFeedback)
+                                        backStack.add(Route.Settings)
+                                    },
+                                    onTabClick = { tab ->
+                                        performHapticFeedback(hapticFeedback)
+                                        backStack.switchTab(tab)
+                                    },
+                                    onCreateHouseholdClick = {
+                                        performHapticFeedback(hapticFeedback)
+                                        backStack.add(Route.CreateHousehold())
+                                    },
+                                    onRetryClick = {
+                                        performHapticFeedback(hapticFeedback)
+                                        viewModel.onRetry()
+                                    },
+                                    onGoToRecipesClick = {
+                                        performHapticFeedback(hapticFeedback)
+                                        backStack.switchTab(MainTab.Recipes)
+                                    },
+                                    onRecipeClick = { householdId, recipeId ->
+                                        performHapticFeedback(hapticFeedback)
+                                        backStack.add(Route.RecipeDetails(householdId = householdId, recipeId = recipeId))
+                                    },
+                                    onWeekSwitch = { performHapticFeedback(hapticFeedback) },
+                                    onDragStart = { performHapticFeedback(hapticFeedback) },
+                                    onRecipeDropped = { recipeId, date ->
+                                        performHapticFeedback(hapticFeedback)
+                                        viewModel.onRecipeDropped(recipeId = recipeId, date = date)
+                                    },
+                                    onEntryDropped = { entryId, date ->
+                                        performHapticFeedback(hapticFeedback)
+                                        viewModel.onEntryDropped(entryId = entryId, date = date)
+                                    },
+                                    onRemoveEntry = { entryId ->
+                                        performHapticFeedback(hapticFeedback)
+                                        viewModel.onRemoveEntry(entryId = entryId)
+                                    },
+                                    onAddClick = { date ->
+                                        performHapticFeedback(hapticFeedback)
+                                        viewModel.onAddClick(date = date)
+                                    },
+                                    onPickerQueryChange = viewModel::onPickerQueryChange,
+                                    onPickerRecipeClick = { recipeId ->
+                                        performHapticFeedback(hapticFeedback)
+                                        viewModel.onPickerRecipeClick(recipeId = recipeId)
+                                    },
+                                    onPickerDismiss = viewModel::onPickerDismiss,
+                                    onSnackbarShown = viewModel::onSnackbarShown,
                                 )
                             },
                         )

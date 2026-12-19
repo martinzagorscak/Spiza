@@ -66,6 +66,10 @@ sealed interface Route : NavKey {
         val householdId: String,
         val recipeId: String? = null,
     ) : Route
+
+    /** The weekly meal plan of the selected household (a bottom tab). */
+    @Serializable
+    data object MealPlan : Route
 }
 
 // Every new Route must be registered here so the back stack can be saved/restored on all platforms.
@@ -85,5 +89,6 @@ val routeSerializersModule =
             subclass(Route.Recipes::class)
             subclass(Route.RecipeDetails::class)
             subclass(Route.RecipeEditor::class)
+            subclass(Route.MealPlan::class)
         }
     }

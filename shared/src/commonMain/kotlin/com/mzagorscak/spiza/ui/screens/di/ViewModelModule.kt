@@ -17,6 +17,8 @@ import com.mzagorscak.spiza.ui.screens.loyaltyCards.add.AddLoyaltyCardViewModel
 import com.mzagorscak.spiza.ui.screens.loyaltyCards.add.AddLoyaltyCardViewModelImpl
 import com.mzagorscak.spiza.ui.screens.loyaltyCards.details.LoyaltyCardDetailsViewModel
 import com.mzagorscak.spiza.ui.screens.loyaltyCards.details.LoyaltyCardDetailsViewModelImpl
+import com.mzagorscak.spiza.ui.screens.mealPlan.MealPlanViewModel
+import com.mzagorscak.spiza.ui.screens.mealPlan.MealPlanViewModelImpl
 import com.mzagorscak.spiza.ui.screens.onboarding.OnboardingViewModel
 import com.mzagorscak.spiza.ui.screens.onboarding.OnboardingViewModelImpl
 import com.mzagorscak.spiza.ui.screens.recipes.RecipesViewModel
@@ -166,6 +168,21 @@ val viewModelModule = module {
             canUseAppShortcutsUseCase = get(),
             getLoyaltyCardShortcutLimitUseCase = get(),
             toggleLoyaltyCardShortcutUseCase = get(),
+            crashLogger = get(),
+        )
+    }
+    viewModel<MealPlanViewModel> {
+        MealPlanViewModelImpl(
+            observeHouseholdSelection = get(),
+            getMealPlanPeriod = get(),
+            getMealPlanDayLimit = get(),
+            observeDayChanges = get(),
+            observeMealPlan = get(),
+            addRecipeToMealPlan = get(),
+            moveMealPlanEntry = get(),
+            removeMealPlanEntry = get(),
+            deletePastMealPlanEntries = get(),
+            filterRecipes = get(),
             crashLogger = get(),
         )
     }

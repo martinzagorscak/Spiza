@@ -44,7 +44,8 @@ internal fun NavBackStack<NavKey>.switchTab(tab: MainTab) {
         MainTab.ShoppingList -> Unit
         MainTab.LoyaltyCards -> add(Route.LoyaltyCards)
         MainTab.Recipes -> add(Route.Recipes)
+        MainTab.MealPlan -> add(Route.MealPlan)
     }
 }
 
-private val tabRoutesAboveShoppingList: Set<NavKey> = setOf(Route.LoyaltyCards, Route.Recipes)
+private val tabRoutesAboveShoppingList: Set<NavKey> = setOf(Route.LoyaltyCards, Route.Recipes, Route.MealPlan)
